@@ -117,6 +117,40 @@ RUNS_LOG = TRACKING_DIR / "logs" / "runs.jsonl"
 
 logger = logging.getLogger(__name__)
 
+# who the candidate is: every prompt and filter about them reads this file
+ASSETS_DIR = Path(__file__).resolve().parents[1] / "01_assets"
+PROFILE_EXAMPLE = ASSETS_DIR / "profile.example.json"
+PROFILE_FILE = Path(_env("PROFILE_FILE", str(ASSETS_DIR / "profile.json")))
+PROFILE_FIELDS = (
+    "name",
+    "headline",
+    "location",
+    "github",
+    "languages",
+    "candidate",
+    "target_roles",
+    "email_facts",
+)
+
+
+def load_profile(path: Path = PROFILE_FILE, example: Path = PROFILE_EXAMPLE) -> dict:
+    """The private profile.json, or the public example (logged) if it's missing.
+
+    Raises:
+        ValueError: A required field is missing or empty.
+    """
+    source = path if path.exists() else example
+    if source != path:
+        logger.warning("%s not found: using %s", path, example.name)
+    profile = json.loads(source.read_text(encoding="utf-8"))
+    missing = [field for field in PROFILE_FIELDS if not profile.get(field)]
+    if missing:
+        raise ValueError(f"{source}: missing {', '.join(missing)}")
+    return profile
+
+
+PROFILE = load_profile()
+
 
 def setup_logging(verbose: bool = False, log_dir: Path | None = None) -> None:
     """Send logs to stderr and to ``scraper_YYYY-MM-DD.log``.

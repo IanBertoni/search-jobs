@@ -1,0 +1,13 @@
+{
+  "_comment": "Copy to 01_assets/profile.json (git-ignored) and write your own data. Every prompt and filter about the candidate reads this file; profile.example.json is only the fallback.",
+  "name": "Alex",
+  "headline": "Data & AI Engineer",
+  "location": "Argentina",
+  "github": "github.com/your-user",
+  "languages": ["english", "spanish", "español", "inglés"],
+  "candidate": "a self-taught Data & AI Engineer in Argentina with no university degree and under 1 year of paid experience, but a public portfolio: a RAG API in Python with source citations and an end-to-end test. Stack: Python, FastAPI, SQL, LLMs, RAG, ETL.",
+  "target_roles": "an engineering, data or AI role; also these bridge roles for quick income: QA tester or QA automation, technical support engineer or technical customer support, junior Python or backend developer, trainee or entry-level software roles",
+  "email_facts": "no CS degree, but built a RAG API in Python that cites its sources (github.com/your-user/your-rag-project).",
+  "exact_names": [],
+  "cv_html": "cv.html"
+}

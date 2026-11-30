@@ -7,7 +7,7 @@ import pitch
 from pitch import PLACEHOLDER, draft, load_system_prompt, system_prompt
 
 GIGA = (
-    f"Perfil: Ian, Data & AI Engineer.\n\nLA OFERTA:\n{PLACEHOLDER}\n\nSalida: pitch."
+    f"Perfil: Alex, Data & AI Engineer.\n\nLA OFERTA:\n{PLACEHOLDER}\n\nSalida: pitch."
 )
 
 
@@ -24,7 +24,7 @@ def test_system_prompt_is_the_giga_prompt_without_the_paste_placeholder():
     prompt = system_prompt(GIGA)
 
     assert PLACEHOLDER not in prompt
-    assert prompt.startswith("Perfil: Ian, Data & AI Engineer.")
+    assert prompt.startswith("Perfil: Alex, Data & AI Engineer.")
     assert "mensaje del usuario" in prompt
 
 
@@ -60,16 +60,16 @@ def test_draft_returns_none_and_logs_when_groq_fails(caplog):
     assert "down" in caplog.text
 
 
-PROFILE = "Perfil: inmo-monitor, más de 1,600 tests; search-jobs, más de 300 tests."
+PROFILE = "Perfil: demo-monitor, más de 1,600 tests; search-jobs, más de 300 tests."
 
 
 @pytest.mark.parametrize(
     "text",
     [
-        "inmo-monitor runs 1,600+ automated tests.",
-        "inmo-monitor runs 1 600+ tests and 1.6k+ checks, 24/7.",
+        "demo-monitor runs 1,600+ automated tests.",
+        "demo-monitor runs 1 600+ tests and 1.6k+ checks, 24/7.",
         "más de 1.600 tests y más de 300 tests.",
-        "1. Match: inmo-monitor\n2. Pitch: K8s-ready, 300+ tests.\n1️⃣ Questions",
+        "1. Match: demo-monitor\n2. Pitch: K8s-ready, 300+ tests.\n1️⃣ Questions",
         "The offer asks for SLAs and I like that: SLA work is fun.",
     ],
 )

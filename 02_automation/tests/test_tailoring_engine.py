@@ -29,7 +29,7 @@ LEAD = pd.DataFrame(
 
 TAILORED = {
     "pitch": "Línea uno\nLínea dos\nLínea tres",
-    "cv": "# Ian Bertoni\n\n## Proyectos\n- RAG pipeline",
+    "cv": "# Alex Doe\n\n## Proyectos\n- RAG pipeline",
     "preguntas": ["¿Airflow?", "¿SQL?", "¿Python?"],
     "cubiertos": ["Python", "SQL"],
     "no_cubiertos": ["Airflow"],
@@ -47,7 +47,7 @@ def groq_session(status: int = 200, content: str = json.dumps(TAILORED)):
 def test_writes_one_markdown_with_the_three_blocks(tmp_path):
     session = groq_session()
 
-    written = tailor_all(LEAD, "CV de Ian", tmp_path, session)
+    written = tailor_all(LEAD, "CV de Alex", tmp_path, session)
 
     # country and priority keep per-country variants of one role apart
     out = tmp_path / "acme-nandu_data-engineer-senior_remote-latam_P1.md"
@@ -66,7 +66,7 @@ def test_writes_one_markdown_with_the_three_blocks(tmp_path):
     body = session.post.call_args.kwargs["json"]
     assert body["response_format"] == {"type": "json_object"}
     prompt = json.dumps(body["messages"], ensure_ascii=False)
-    assert "CV de Ian" in prompt and "Airflow" in prompt and "inventar" in prompt
+    assert "CV de Alex" in prompt and "Airflow" in prompt and "inventar" in prompt
 
 
 @pytest.mark.parametrize(
@@ -142,7 +142,7 @@ def test_ai_training_pitch_is_short_and_skips_the_cv(tmp_path):
     lead = LEAD.assign(titulo="AI Coding Evaluator", vertical="ai_training")
     session = groq_session()
 
-    [out] = tailor_all(lead, "CV de Ian", tmp_path, session)
+    [out] = tailor_all(lead, "CV de Alex", tmp_path, session)
 
     system = session.post.call_args.kwargs["json"]["messages"][0]["content"]
     assert AI_TRAINING_RULES in system

@@ -4,8 +4,11 @@ from unittest.mock import MagicMock
 
 import pytest
 
+import cold_outreach
 from cold_outreach import (
     SYSTEM_PROMPT,
+    email_prompt,
+    exact_names,
     latest_hiring_thread,
     parse_offers,
     render,
@@ -17,7 +20,7 @@ from cold_outreach import (
 FIXTURES = Path(__file__).parent / "fixtures"
 SEARCH = json.loads((FIXTURES / "hn_whoishiring_search.json").read_text("utf-8"))
 ITEMS = json.loads((FIXTURES / "hn_whoishiring_items.json").read_text("utf-8"))
-EMAIL = "Hey jane_founder, saw you're hiring a Data Engineer.\ngithub.com/IanBertoni"
+EMAIL = "Hey jane_founder, saw you're hiring a Data Engineer.\ngithub.com/your-user"
 
 
 def json_session(*payloads):
@@ -205,10 +208,31 @@ def test_parse_ignores_replies_to_job_posts():
     assert all("curious" != o["autor"] for o in offers)
 
 
+PROFILE = {
+    "name": "Sam",
+    "headline": "QA Engineer",
+    "location": "Uruguay",
+    "github": "github.com/sam-qa",
+    "email_facts": "built a Playwright suite for a public RAG demo (github.com/sam-qa/demo).",
+}
+
+
 def test_prompt_forbids_ai_tone_and_names_the_github():
-    assert "I am writing to express" in SYSTEM_PROMPT
-    assert "github.com/IanBertoni" in SYSTEM_PROMPT
-    assert "5" in SYSTEM_PROMPT
+    prompt = email_prompt(PROFILE)
+
+    assert "I am writing to express" in prompt
+    assert "github.com/sam-qa" in prompt
+    assert "5" in prompt
+
+
+def test_prompt_is_built_from_the_profile_only():
+    prompt = email_prompt(PROFILE)
+
+    assert "from Sam, a QA Engineer in Uruguay" in prompt
+    assert "built a Playwright suite for a public RAG demo" in prompt
+    assert "Only these facts about Sam" in prompt
+    for personal in ("Ian", "Argentina", "DanAgro", "inmo-monitor"):
+        assert personal not in prompt
 
 
 def test_write_emails_calls_groq_once_per_offer_and_never_sends():
@@ -238,13 +262,14 @@ def test_write_emails_drops_offers_groq_marks_as_skip():
     assert [d["empresa"] for d in drafts] == ["Ferrous"]
 
 
-def test_write_emails_capitalizes_danagro_precision():
+def test_write_emails_restores_the_exact_spelling_of_profile_names(monkeypatch):
+    monkeypatch.setattr(cold_outreach, "EXACT_NAMES", exact_names(["AcmeCorp Labs"]))
     offers = parse_offers(ITEMS)[:1]
-    session = json_session(groq_reply("did rust work at danagro precision."))
+    session = json_session(groq_reply("did rust work at acmecorp labs."))
 
     drafts = write_emails(offers, session)
 
-    assert drafts[0]["email"] == "did rust work at DanAgro Precision."
+    assert drafts[0]["email"] == "did rust work at AcmeCorp Labs."
 
 
 def test_write_emails_skips_an_offer_when_groq_fails(caplog):
@@ -454,12 +479,6 @@ def test_region_rule_also_drops_contract_leads_and_radar_alerts():
     _, contract = split_by_type(offers)
 
     assert contract == []
-
-
-def test_prompt_can_cite_inmo_monitor_through_its_public_showcase():
-    assert "inmo-monitor" in SYSTEM_PROMPT
-    assert "github.com/IanBertoni/inmo-monitor-showcase" in SYSTEM_PROMPT
-    assert "private" in SYSTEM_PROMPT
 
 
 # real November 2026 posts (company names replaced) the old whole-text

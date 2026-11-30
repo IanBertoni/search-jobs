@@ -18,6 +18,7 @@ from config import (
     BROAD_TITLE_KEYWORDS,
     FIT_TITLE_KEYWORDS,
     MIN_SCORE,
+    PROFILE,
     PROFILE_KEYWORDS,
     TRACKING_DIR,
     US_ONLY_KEYWORDS,
@@ -44,57 +45,66 @@ MANUAL_CHECKS = "careers page, layoffs, actividad del recruiter"
 logger = logging.getLogger(__name__)
 
 
-PROFILE = whole_words(PROFILE_KEYWORDS)
+PROFILE_TITLE = whole_words(PROFILE_KEYWORDS)
 BLACKLIST = whole_words(BLACKLIST_KEYWORDS)
 BROAD_TITLE = whole_words(BROAD_TITLE_KEYWORDS)
 AI_CONTEXT = whole_words(AI_CONTEXT_KEYWORDS)
 FIT_TITLE = whole_words(FIT_TITLE_KEYWORDS)
 TOP_PLATFORM = "anyoneai"  # aitrainer.work key; "Anyone AI" elsewhere
 
-# ===== WHERE IAN CAN APPLY: 100% remote, English or Spanish, entry level, paid =====
-# Ian speaks English and Spanish; any other required language drops the offer
-OK_LANGUAGE = re.compile(r"english|spanish|español|inglés|latin americ", re.IGNORECASE)
-# languages named in the title or requirements; no "Polish" (it's also a verb)
-OTHER_LANGUAGE = whole_words(
-    [
-        "german",
-        "french",
-        "portuguese",
-        "japanese",
-        "korean",
-        "chinese",
-        "mandarin",
-        "cantonese",
-        "dutch",
-        "arabic",
-        "italian",
-        "russian",
-        "hindi",
-        "danish",
-        "finnish",
-        "indonesian",
-        "vietnamese",
-        "swedish",
-        "hebrew",
-        "thai",
-        "turkish",
-        "tamil",
-        "malay",
-        "norwegian",
-        "telugu",
-        "bengali",
-        "tagalog",
-        "ukrainian",
-        "czech",
-        "marathi",
-        "hungarian",
-        "gujarati",
-        "punjabi",
-        "romanian",
-        "greek",
-        "urdu",
-    ]
+# ===== WHERE THE CANDIDATE CAN APPLY: 100% remote, their languages, entry level, paid =====
+# languages named in the title or requirements; no "Polish" (it's also a verb).
+# Any of them the candidate doesn't speak (profile.json "languages") drops the offer
+KNOWN_LANGUAGES = (
+    "german",
+    "french",
+    "portuguese",
+    "japanese",
+    "korean",
+    "chinese",
+    "mandarin",
+    "cantonese",
+    "dutch",
+    "arabic",
+    "italian",
+    "russian",
+    "hindi",
+    "danish",
+    "finnish",
+    "indonesian",
+    "vietnamese",
+    "swedish",
+    "hebrew",
+    "thai",
+    "turkish",
+    "tamil",
+    "malay",
+    "norwegian",
+    "telugu",
+    "bengali",
+    "tagalog",
+    "ukrainian",
+    "czech",
+    "marathi",
+    "hungarian",
+    "gujarati",
+    "punjabi",
+    "romanian",
+    "greek",
+    "urdu",
+    "english",
+    "spanish",
 )
+
+
+def language_patterns(spoken: list[str]) -> tuple[re.Pattern, re.Pattern]:
+    """(a language the candidate speaks, a known language they don't)."""
+    ok = re.compile("|".join(map(re.escape, spoken)), re.IGNORECASE)
+    others = [lang for lang in KNOWN_LANGUAGES if not ok.search(lang)]
+    return ok, whole_words(others)
+
+
+OK_LANGUAGE, OTHER_LANGUAGE = language_patterns(PROFILE["languages"])
 SENIOR_TITLE = whole_words(["senior", "sr", "lead", "staff", "principal"])
 # AI training roles for experts of other fields: they want a degree in that field
 OTHER_FIELD_TITLE = whole_words(
@@ -118,7 +128,7 @@ OTHER_FIELD_TITLE = whole_words(
 )
 # "3+ years", "3–7 years", "at least 3 years", "5 años": the first number counts
 YEARS = re.compile(r"(\d+)\s*(?:\+|[-–]\s*\d+)?\s*(?:years|yrs|años)", re.IGNORECASE)
-MAX_YEARS = 3  # 3 or more is out of reach for Ian
+MAX_YEARS = 3  # 3 or more is out of reach for an entry-level candidate
 US_ONLY = whole_words(US_ONLY_KEYWORDS)
 # "US based" alone is often the company ("US-based startup hiring worldwide"):
 # only the phrasings that put the candidate in the US count
@@ -159,7 +169,7 @@ def _asks_three_plus_years(text: str) -> bool:
 
 
 def reachable(leads: pd.DataFrame) -> pd.Series:
-    """True for offers Ian can take from home today.
+    """True for offers the candidate can take from home today.
 
     Drops on-site, hybrid or country-locked offers (keeps P1 and unknown
     locations unless the requirements lock them to the US), other required
@@ -201,7 +211,9 @@ def matches_profile(leads: pd.DataFrame) -> pd.Series:
         str
     ).str.contains(AI_CONTEXT)
     wanted = (
-        titles.str.contains(PROFILE) | titles.str.contains(AI_TRAINING_TITLE) | broad
+        titles.str.contains(PROFILE_TITLE)
+        | titles.str.contains(AI_TRAINING_TITLE)
+        | broad
     )
     return wanted & ~titles.str.contains(BLACKLIST)
 

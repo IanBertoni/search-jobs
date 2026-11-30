@@ -22,12 +22,14 @@ from config import (
     GROQ_API_KEY,
     GROQ_BASE_URL,
     GROQ_MODEL,
+    PROFILE,
     TRACKING_DIR,
     setup_logging,
 )
 from scrapers.getonboard_scraper import html_to_text
 
-CV_HTML = Path(__file__).resolve().parents[1] / "cv-ian-no-photo.html"
+# your CV as HTML at the repo root; its name comes from profile.json ("cv_html")
+CV_HTML = Path(__file__).resolve().parents[1] / PROFILE.get("cv_html", "cv.html")
 TAILORED_DIR = TRACKING_DIR / "tailored"
 TIMEOUT_S = 120
 TOP_N = 15

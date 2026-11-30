@@ -2,11 +2,11 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from matcher.seniority_judge import JUDGE_PROMPT, judge_fit, parse_verdict
+from matcher.seniority_judge import judge_fit, judge_prompt, parse_verdict
 
 APPLY = (
     '{"verdict": "apply", "min_years": 1, "degree_required": false, '
-    '"from_argentina": true, "reason": "1+ years Python, LatAm remote"}'
+    '"from_location": true, "reason": "1+ years Python, LatAm remote"}'
 )
 
 
@@ -51,8 +51,28 @@ def test_judge_fit_sends_the_posting_and_returns_the_verdict():
     assert "1+ years with Python" in sent
 
 
+PROFILE = {
+    "location": "Uruguay",
+    "candidate": "a self-taught tester with no university degree",
+    "target_roles": "QA automation or technical support roles",
+}
+
+
 def test_judge_prompt_judges_requirements_not_the_title():
-    assert "not the title" in JUDGE_PROMPT
-    assert "no university degree" in JUDGE_PROMPT
-    assert "equivalent experience" in JUDGE_PROMPT
-    assert "Argentina" in JUDGE_PROMPT
+    prompt = judge_prompt(PROFILE)
+
+    assert "not the title" in prompt
+    assert "equivalent experience" in prompt
+
+
+def test_judge_prompt_is_built_from_the_profile_only():
+    prompt = judge_prompt(PROFILE)
+
+    assert "a self-taught tester with no university degree" in prompt
+    assert "doable from Uruguay" in prompt
+    assert "QA automation or technical support roles" in prompt
+    assert "Argentina" not in prompt
+
+
+def test_parse_verdict_reads_the_location_flag():
+    assert parse_verdict(APPLY)["from_location"] is True

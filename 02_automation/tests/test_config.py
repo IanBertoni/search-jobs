@@ -1,3 +1,4 @@
+import json
 import logging
 
 import pytest
@@ -66,3 +67,29 @@ def test_every_radar_accepts_each_target_region(region):
     assert ats_radar.FROM_TARGET_REGION.search(location)
     assert cold_outreach.OPEN_REGION.search(location)
     assert getonboard_scraper.ANYWHERE.search(location)
+
+
+def test_load_profile_reads_the_private_file(tmp_path):
+    private = tmp_path / "profile.json"
+    private.write_text(json.dumps({**config.PROFILE, "name": "Sam"}), "utf-8")
+
+    assert config.load_profile(private, tmp_path / "none.json")["name"] == "Sam"
+
+
+def test_load_profile_falls_back_to_the_example(tmp_path, caplog):
+    profile = config.load_profile(tmp_path / "missing.json", config.PROFILE_EXAMPLE)
+
+    assert profile["github"] == "github.com/your-user"
+    assert "profile.example.json" in caplog.text
+
+
+def test_load_profile_names_the_missing_fields(tmp_path):
+    broken = tmp_path / "profile.json"
+    broken.write_text(json.dumps({"name": "Sam"}), "utf-8")
+
+    with pytest.raises(ValueError, match="github"):
+        config.load_profile(broken, config.PROFILE_EXAMPLE)
+
+
+def test_tests_run_on_the_public_example_profile():
+    assert config.PROFILE["github"] == "github.com/your-user"

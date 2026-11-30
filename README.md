@@ -135,12 +135,19 @@ Requires Python 3.11+. Every script runs from `02_automation/`.
    Argentina/LATAM/worldwide), and edit `PORTAL_COMPANIES` in `ats_radar.py`
    with the companies you want to watch.
 
-3. **Write your giga prompt** — copy `01_assets/pitch/giga_prompt_template.txt`
+3. **Write your profile** — copy `01_assets/profile.example.json` to
+   `01_assets/profile.json` (git-ignored) and fill in your name, location,
+   GitHub, languages, a short candidate summary, the roles you target and the
+   facts a cold email may claim. The Groq judge, the cold emails, the language
+   filter and the tailoring engine all read it; nothing about the candidate is
+   hardcoded. Without it the example profile is used (and logged).
+
+4. **Write your giga prompt** — copy `01_assets/pitch/giga_prompt_template.txt`
    to `01_assets/pitch/giga_prompt_private.txt` and replace every placeholder
    with your own, checkable data. Without it the radars stop with
    `FileNotFoundError` (`radar_watch.py` still alerts, without a pitch).
 
-4. **Gmail drafts (optional)**
+5. **Gmail drafts (optional)**
    1. In Google Cloud Console: create a project and enable the Gmail API.
    2. OAuth consent screen: "External", add yourself as a test user.
    3. Credentials → OAuth client ID → "Desktop app"; download the JSON as
@@ -148,7 +155,7 @@ Requires Python 3.11+. Every script runs from `02_automation/`.
    4. The first `python cold_outreach.py --gmail-drafts` opens the browser to
       authorize; the token is saved next to it and refreshed on its own.
 
-5. **Run**
+6. **Run**
 
    ```bash
    python outbox.py                          # ATS boards: pitches in 03_tracking/OUTBOX.md

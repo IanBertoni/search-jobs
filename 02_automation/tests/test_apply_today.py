@@ -3,6 +3,7 @@ import pytest
 
 from apply_today import (
     drop_applied_links,
+    language_patterns,
     load_applied_links,
     load_leads,
     matches_profile,
@@ -176,7 +177,7 @@ def test_select_top_drops_on_site_hybrid_and_other_countries(where):
         {"pais": "Remote", "priority": "P1"},
         {"pais": "World Wide - Remote", "priority": "P1"},
         {"pais": "Argentina, Brazil", "priority": "P1"},
-        {"pais": "Unknown", "priority": "P2"},  # can't tell: Ian checks it
+        {"pais": "Unknown", "priority": "P2"},  # can't tell: checked by hand
     ],
 )
 def test_select_top_keeps_remote_anywhere_and_unknown(where):
@@ -430,3 +431,12 @@ def test_load_leads_rebuilds_missing_consolidated(tmp_path):
     LEADS.to_csv(tmp_path / "leads_2026-11-12.csv", index=False, encoding=CSV_ENCODING)
 
     assert len(load_leads(tmp_path)) == len(LEADS)
+
+
+def test_language_patterns_come_from_the_profile_languages():
+    ok, other = language_patterns(["english", "german"])
+
+    assert ok.search("German, English")
+    assert not ok.search("French")
+    assert other.search("French required")
+    assert not other.search("German required")

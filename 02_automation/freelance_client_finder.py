@@ -39,6 +39,7 @@ from cold_outreach import (
     TIMEOUT_S,
 )
 from config import (
+    PROFILE,
     REQUEST_DELAY_S,
     TRACKING_DIR,
     setup_logging,
@@ -46,7 +47,7 @@ from config import (
 from scrapers.getonboard_scraper import _fetch_source, html_to_text, whole_words
 
 OUTPUT = TRACKING_DIR / "freelance_leads.md"
-USER_AGENT = "freelance-client-finder/0.2 (github.com/IanBertoni)"
+USER_AGENT = f"freelance-client-finder/0.2 ({PROFILE['github']})"
 
 # ===== GITHUB RULES: scam patterns seen in the 2026-11-14 runs =====
 GITHUB_API = "https://api.github.com"

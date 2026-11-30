@@ -25,6 +25,7 @@ from config import (
     GROQ_API_KEY,
     GROQ_BASE_URL,
     GROQ_MODEL,
+    PROFILE,
     REQUEST_DELAY_S,
     TARGET_REGIONS,
     TRACKING_DIR,
@@ -47,7 +48,7 @@ MAX_YEARS = 3  # "3+ years" or more counts as senior
 logger = logging.getLogger(__name__)
 
 # ===== EVALUATION RULES: hard filters, applied in _offer() before any LLM call =====
-# at least one of these: the roles Ian actually fits
+# at least one of these: the roles the candidate actually fits
 TARGET_ROLE = whole_words(
     [
         "python",
@@ -86,7 +87,7 @@ OPEN_REGION = whole_words(
 )
 ON_SITE = whole_words(["uk", "london", "europe", "eu", "ireland", "germany", "hybrid"])
 GLOBAL = whole_words(["worldwide", "global", "latam"])  # lifts ON_SITE
-PROFILE = whole_words(
+ACADEMIC = whole_words(
     [
         "phd",
         "master's",
@@ -137,7 +138,7 @@ JOB_SEEKER = re.compile(
     r"|\bresume:|\bmy resume\b|\bopen to work\b|\bseeking work\b|\bhire me\b",
     re.IGNORECASE,
 )
-# Ian builds with Python and Claude: a Rust-only stack or a team against AI code
+# a Python + AI-assisted workflow: a Rust-only stack or a team against AI code
 RUST = whole_words(["rust"])
 PYTHON = whole_words(["python"])
 ANTI_AI = whole_words(["ai generated code", "ai-generated code"])
@@ -171,13 +172,13 @@ BUDGET = re.compile(
 REMOTE_FIRST = whole_words(["remote", "worldwide"])
 # "SKIP", "SKIP: reason" or "SKIP - reason": only at the start of the reply
 SKIP = re.compile(r"SKIP\b[\s:\-–]*(.*)", re.DOTALL)
-DANAGRO = re.compile(r"danagro precision", re.IGNORECASE)
 AI_TONE = re.compile(
     r"I am writing to|express my interest|I hope this (?:email|message) finds you",
     re.IGNORECASE,
 )
 
-SYSTEM_PROMPT = """You write cold emails from Ian, a Data & AI Engineer in Argentina,
+# who writes and what they can claim: 01_assets/profile.json (config.PROFILE)
+EMAIL_TEMPLATE = """You write cold emails from {name}, a {headline} in {location},
 to startup founders hiring on Hacker News. Reply with ONLY the email body, no subject.
 Rules:
 - Under 5 lines. Short, direct, slightly messy and informal, like a real person
@@ -185,29 +186,41 @@ Rules:
 - It must NOT sound like AI. Forbidden: "I am writing to express...", "I hope this
   email finds you well", "passionate", "excited to", "leverage", bullet points.
 - Start with "Hey <author>," using the HN username given, then name the role.
-- Mention: no CS degree, but built a production RAG pipeline in Python, and
-  Rust work at DanAgro Precision (always written exactly like that). For
-  backend, data pipeline or distributed systems roles you may add: he runs
-  inmo-monitor in production (1,600+ tests, Telegram alerts); its code is
-  private, the architecture is public at
-  github.com/IanBertoni/inmo-monitor-showcase. Only these facts about Ian,
-  invent nothing else.
+- Mention: {email_facts} Only these facts about {name}, invent nothing else.
 - Add ONE specific line about what the company does, taken from the post (e.g.
   "been following PostHog's open-source product analytics approach").
 - The Role field may be wrong ("Full-Time", "Remote", a city): if so, infer the
   real role from the post text.
 - Reply with exactly "SKIP: <reason in a few words>" and no email if the post
-  requires a visa, citizenship or residency Ian lacks (US, EU/EEA, UK...),
+  requires a visa, citizenship or residency {name} lacks (US, EU/EEA, UK...),
   asks for PyTorch, training Deep Learning models or a PhD, or if the role is
   NOT hands-on software/application development with Python.
 - Building AI agents, multi-agent systems, tool use, RAG, LLM or GenAI products
   in Python IS software development: never SKIP a role for that. "Deep Agents"
   is an agent framework, not Deep Learning.
-- Include the GitHub: github.com/IanBertoni
-- Say he's in Argentina, fully remote. End asking for a quick chat.
-Example tone: "Hey jane, saw you are hiring for a Data Engineer. I don't have a CS
-degree, but I built a production RAG pipeline... Here is my GitHub:
-github.com/IanBertoni. I'm in Argentina, fully remote. Open to a quick chat?\""""
+- Include the GitHub: {github}
+- Say the sender is in {location}, fully remote. End asking for a quick chat.
+Example tone: "Hey jane, saw you are hiring for a Data Engineer. <one or two of
+the facts above, in plain words>... Here is my GitHub: {github}. I'm in
+{location}, fully remote. Open to a quick chat?\""""
+
+
+def email_prompt(profile: dict) -> str:
+    return EMAIL_TEMPLATE.format(
+        **{
+            k: profile[k]
+            for k in ("name", "headline", "location", "github", "email_facts")
+        }
+    )
+
+
+def exact_names(names: list[str]) -> dict[str, re.Pattern]:
+    """{spelling: pattern}: the model lowercases names to sound casual."""
+    return {name: re.compile(re.escape(name), re.IGNORECASE) for name in names}
+
+
+SYSTEM_PROMPT = email_prompt(PROFILE)
+EXACT_NAMES = exact_names(PROFILE.get("exact_names", []))
 
 
 # ===== STEP 1 - OBSERVE: read the latest HN "Who is hiring?" thread =====
@@ -263,7 +276,7 @@ def _dealbreaker(text: str) -> bool:
     return bool(
         VISA.search(text)
         or any(not OPEN_REGION.search(r) for r in REMOTE_REGION.findall(text))
-        or PROFILE.search(text)
+        or ACADEMIC.search(text)
         or _senior_only(header, body)
         or on_site
         or off_title
@@ -379,8 +392,9 @@ def write_emails(offers: list[dict], session: requests.Session) -> list[dict]:
                 skip.group(1).strip() or "sin motivo",
             )
             continue
-        # guardrail 2: the model lowercases it to sound casual; the company name must stay right
-        email = DANAGRO.sub("DanAgro Precision", email)
+        # guardrail 2: the model lowercases names to sound casual; profile names stay right
+        for name, pattern in EXACT_NAMES.items():
+            email = pattern.sub(name, email)
         drafts.append({**offer, "email": email})
     return drafts
 

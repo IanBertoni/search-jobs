@@ -131,7 +131,7 @@ def verdict(kind: str, years: int | None = 1) -> str:
             "verdict": kind,
             "min_years": years,
             "degree_required": False,
-            "from_argentina": True,
+            "from_location": True,
             "reason": f"{kind} reason",
         }
     )

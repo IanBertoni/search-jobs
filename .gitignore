@@ -35,3 +35,5 @@ rae-run.*
 progress.md
 .claude/
 skills-lock.json
+# candidate profile: real data, the example is the public one
+01_assets/profile.json

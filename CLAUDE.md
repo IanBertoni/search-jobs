@@ -20,7 +20,7 @@
 
 ## Perfil en los pitches
 
-- `inmo-monitor` tiene el código privado por confidencialidad, pero la arquitectura y las decisiones técnicas son públicas en `github.com/IanBertoni/inmo-monitor-showcase`. En pitches (sobre todo backend, data pipelines o sistemas distribuidos) se cita ese link; nunca "see the code". Esta regla está en `giga_prompt_private.txt` (Regla 4) y en el prompt de `cold_outreach.py`.
+- `inmo-monitor` tiene el código privado por confidencialidad, pero la arquitectura y las decisiones técnicas son públicas en `github.com/IanBertoni/inmo-monitor-showcase`. En pitches (sobre todo backend, data pipelines o sistemas distribuidos) se cita ese link; nunca "see the code". Esta regla está en `giga_prompt_private.txt` (Regla 4) y en `email_facts` de `01_assets/profile.json` (privado; lo usa el prompt de `cold_outreach.py`). Todo dato del candidato vive en `profile.json`: nada personal hardcodeado en el código.
 
 ## HN Radar y alertas (cada 30 min)
 
