@@ -3,10 +3,11 @@
 Every setting has a default, so the radar also runs without a .env file.
 """
 
+import json
 import logging
 import os
 from collections.abc import Callable
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -111,6 +112,10 @@ TELEGRAM_CHAT_ID = _env("TELEGRAM_CHAT_ID", "")
 
 TRACKING_DIR = Path(__file__).resolve().parents[1] / "03_tracking"
 LOG_FORMAT = "%(asctime)s - %(levelname)s - %(name)s - %(message)s"
+# one JSON line per scheduled run, read by daily_digest.py
+RUNS_LOG = TRACKING_DIR / "logs" / "runs.jsonl"
+
+logger = logging.getLogger(__name__)
 
 
 def setup_logging(verbose: bool = False, log_dir: Path | None = None) -> None:
@@ -133,3 +138,16 @@ def setup_logging(verbose: bool = False, log_dir: Path | None = None) -> None:
         ],
         force=True,
     )
+
+
+def record_run(
+    script: str, summary: dict, path: Path = RUNS_LOG, now: datetime | None = None
+) -> None:
+    """One JSON line per run; a write error is logged, never raised."""
+    at = (now or datetime.now(UTC)).isoformat(timespec="seconds")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as log:
+            log.write(json.dumps({"at": at, "script": script, **summary}) + "\n")
+    except OSError as error:
+        logger.error("no se pudo registrar la corrida en %s: %s", path, error)

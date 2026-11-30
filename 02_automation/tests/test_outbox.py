@@ -233,3 +233,65 @@ def test_main_sent_marks_the_state_and_records_the_application(tmp_path, monkeyp
         link,
         "pending",
     )
+
+
+def test_main_run_records_the_run_and_sends_the_daily_digest(tmp_path, monkeypatch):
+    link = job("a")["link"]
+    state = {**EMPTY, "drafts": {link: {"job": job("a"), "pitch": "P"}}}
+    state["order"] = [link]
+    monkeypatch.setattr(outbox, "GROQ_API_KEY", "key")
+    monkeypatch.setattr(outbox, "setup_logging", lambda _v: None)
+    monkeypatch.setattr(outbox, "build", lambda _s: state)
+    runs, digests = [], []
+    monkeypatch.setattr(outbox, "record_run", lambda *a: runs.append(a))
+    monkeypatch.setattr(outbox, "send_digest", lambda st, _s: digests.append(st))
+    monkeypatch.setattr("sys.argv", ["outbox.py"])
+
+    outbox.main()
+
+    assert runs == [("outbox", {"pendientes": 1})]
+    assert digests == [state]
+
+
+def entry(slug: str, n: int, verdict: str = "apply", publicado: str = "2026-11-20"):
+    posting = {
+        **job(slug),
+        "link": f"https://jobs.ashbyhq.com/{slug}/{n}",
+        "titulo": f"Role {n}",
+        "verdict": verdict,
+        "reason": "r",
+        "publicado": publicado,
+    }
+    return posting["link"], {"job": posting, "pitch": "P"}
+
+
+def test_render_shows_at_most_three_pitches_per_company_and_counts_the_rest():
+    entries = [entry("bigco", n) for n in range(5)] + [entry("small", 0)]
+    state = {**EMPTY, "drafts": dict(entries), "order": [x for x, _ in entries]}
+
+    text = render(state, today=date(2026, 11, 30))
+
+    assert text.count("**bigco — ") == 3
+    assert "**small — Role 0**" in text
+    assert "bigco: 2 pitches más" in text
+
+
+def test_render_keeps_the_best_verdicts_of_a_company_when_it_caps():
+    entries = [entry("bigco", n, "stretch") for n in range(3)] + [
+        entry("bigco", 9, "apply")
+    ]
+    state = {**EMPTY, "drafts": dict(entries), "order": [x for x, _ in entries]}
+
+    assert "**bigco — Role 9**" in render(state, today=date(2026, 11, 30))
+
+
+def test_render_marks_postings_open_for_more_than_six_months():
+    entries = [entry("a", 0, publicado="2021-03-01"), entry("b", 0)]
+    state = {**EMPTY, "drafts": dict(entries), "order": [x for x, _ in entries]}
+
+    blocks = render(state, today=date(2026, 11, 30)).split("\n---\n")
+    (a,) = [x for x in blocks if "**a — " in x]
+    (b,) = [x for x in blocks if "**b — " in x]
+
+    assert "abierta hace 2100 días" in a
+    assert "abierta hace" not in b

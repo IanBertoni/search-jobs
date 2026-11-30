@@ -58,3 +58,69 @@ def test_draft_returns_none_and_logs_when_groq_fails(caplog):
 
     assert draft("SYS", "offer", session) is None
     assert "down" in caplog.text
+
+
+PROFILE = "Perfil: inmo-monitor, más de 1,600 tests; search-jobs, más de 300 tests."
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "inmo-monitor runs 1,600+ automated tests.",
+        "inmo-monitor runs 1 600+ tests and 1.6k+ checks, 24/7.",
+        "más de 1.600 tests y más de 300 tests.",
+        "1. Match: inmo-monitor\n2. Pitch: K8s-ready, 300+ tests.\n1️⃣ Questions",
+        "The offer asks for SLAs and I like that: SLA work is fun.",
+    ],
+)
+def test_invented_claims_accepts_profile_and_offer_facts(text):
+    assert pitch.invented_claims(text, f"{PROFILE}\nOffer: you own our SLAs.") == []
+
+
+@pytest.mark.parametrize(
+    ("text", "claim"),
+    [
+        ("It processes >10M events daily.", "10M"),
+        ("Handles >10 k data events per minute.", "10 k"),
+        ("I run massive data pipelines.", "massive"),
+        ("Automated testing at scale.", "at scale"),
+        ("A high-throughput backend.", "high-throughput"),
+        ("Pruebas a gran escala.", "gran escala"),
+        ("A senior engineer with 5 years of experience.", "senior"),
+    ],
+)
+def test_invented_claims_flags_scale_and_metrics_the_profile_lacks(text, claim):
+    assert claim in pitch.invented_claims(text, PROFILE)
+
+
+def test_draft_retries_once_when_the_pitch_invents_a_metric():
+    session = groq_session("It handles 10M events daily.", "It runs 1,600+ tests.")
+
+    assert draft(PROFILE, "the offer", session) == "It runs 1,600+ tests."
+    retry = session.post.call_args.kwargs["json"]["messages"][1]["content"]
+    assert retry.startswith("the offer")
+    assert "10M" in retry
+
+
+def test_draft_flags_the_pitch_for_review_when_the_retry_still_invents(caplog):
+    session = groq_session("A massive pipeline.", "Still a massive pipeline.")
+
+    result = draft(PROFILE, "the offer", session)
+
+    assert result.startswith("⚠️ REVISAR")
+    assert "massive" in result.splitlines()[0]
+    assert result.endswith("Still a massive pipeline.")
+    assert "massive" in caplog.text
+
+
+def test_draft_keeps_the_flagged_first_pitch_when_the_retry_fails():
+    session = MagicMock()
+    first = MagicMock(
+        ok=True, json=lambda: {"choices": [{"message": {"content": "Massive."}}]}
+    )
+    session.post.side_effect = [first, requests.ConnectionError("down")]
+
+    result = draft(PROFILE, "offer", session)
+
+    assert result.startswith("⚠️ REVISAR")
+    assert result.endswith("Massive.")

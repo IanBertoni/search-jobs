@@ -208,3 +208,16 @@ def test_run_never_alerts_a_company_in_applied_txt(watch, monkeypatch):
 
     assert summary["nuevos"] == 1
     assert "Acme 1" in session.post.call_args.kwargs["json"]["text"]
+
+
+def test_main_records_each_run_for_the_daily_digest(monkeypatch):
+    summary = {"posts": 3, "nuevos": 1, "avisados": 1}
+    monkeypatch.setattr(radar_watch, "setup_logging", lambda _v: None)
+    monkeypatch.setattr(radar_watch, "run", lambda _s: summary)
+    runs = []
+    monkeypatch.setattr(radar_watch, "record_run", lambda *a: runs.append(a))
+    monkeypatch.setattr("sys.argv", ["radar_watch.py"])
+
+    radar_watch.main()
+
+    assert runs == [("radar_watch", summary)]

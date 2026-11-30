@@ -134,7 +134,7 @@ def test_parse_needs_remote_and_a_tech_keyword(text):
         "Kraus | Software Engineer | Remote<p>Python. Must meet U.S. defense eligibility.",
         "Co | Software Engineer | Remote<p>Python, Deep Learning.",
         "Co | AI Research Engineer | Remote<p>Python, LLM.",
-        "Co | Software Engineer | Remote<p>Python. Director of platform.",
+        "Co | Director of Platform Engineering | Remote<p>Python.",
         "Co | Marketing Engineer | Remote<p>Python scripts.",
     ],
 )
@@ -460,3 +460,100 @@ def test_prompt_can_cite_inmo_monitor_through_its_public_showcase():
     assert "inmo-monitor" in SYSTEM_PROMPT
     assert "github.com/IanBertoni/inmo-monitor-showcase" in SYSTEM_PROMPT
     assert "private" in SYSTEM_PROMPT
+
+
+# real November 2026 posts (company names replaced) the old whole-text
+# "senior/lead/staff" rule dropped although they fit
+@pytest.mark.parametrize(
+    "post",
+    [
+        # entry-level role named next to a senior one in the header
+        (
+            "Examplecorp | REMOTE, ALMOST ANYWHERE | New grads who've shipped AI "
+            "features + Principal engineers | Full-time<p>Python, LLM agents."
+        ),
+        "Samplesoft | Junior to Senior Fullstack Engineer | Remote<p>Python backend.",
+        # "staff" and "lead" that are not a seniority level
+        (
+            "Sampleai | Software Engineers | 100% Remote (Global)<p>Python data "
+            "pipelines.<p>I'm Jane, Chief of Staff at Sampleai."
+        ),
+        (
+            "Acme Ops | Product Engineers | Remote<p>Python backend. You'll lead "
+            "technical discovery with customers."
+        ),
+    ],
+)
+def test_parse_keeps_posts_where_seniority_words_are_not_the_role(post):
+    assert len(parse_offers(raw_comment(post), junior_only=False)) == 1
+
+
+@pytest.mark.parametrize(
+    "post",
+    [
+        "Co | Software Engineer | Remote<p>Python. Hiring a Senior Backend Engineer.",
+        "Co | Multiple roles | Remote<p>Python. Looking for a Staff Engineer.",
+        "Co | Backend | Remote<p>Python. We need a Lead Python Developer.",
+        "Co | Backend | Remote<p>Python. Join as our Founding Engineer.",
+    ],
+)
+def test_parse_drops_senior_roles_in_the_body_when_no_entry_level_role(post):
+    assert parse_offers(raw_comment(post), junior_only=False) == []
+
+
+def test_parse_keeps_a_body_senior_role_next_to_a_junior_one():
+    post = "Co | Engineering | Remote<p>Python. Senior Backend Engineer and Junior Data Engineer."
+
+    assert len(parse_offers(raw_comment(post), junior_only=False)) == 1
+
+
+@pytest.mark.parametrize(
+    "post",
+    [
+        # a range counts by its lower bound; "years of curiosity" is not experience
+        (
+            "Sampleai | Software Engineers | Remote (Global)<p>Python. Junior "
+            "engineers with 0–3 years of professional experience and 5+ years of "
+            "curiosity."
+        ),
+        # company age, not a requirement; the header names an entry-level role
+        (
+            "Examplecorp | REMOTE, ANYWHERE | New grads + Principal engineers<p>Python, "
+            "LLM. Profitable 4+ years, 3.6-year average tenure."
+        ),
+        # "filled" that does not close the post
+        (
+            "Co | Data Engineer | Remote<p>Python. These aren't singular roles that "
+            "close once filled."
+        ),
+        # no <p> after the header: the description is not part of the title
+        (
+            "Co | Software Engineers | Remote (Global) | Full-Time Co processes data "
+            "for customers in finance, recruiting, sales and marketing.<p>Python."
+        ),
+    ],
+)
+def test_parse_keeps_posts_with_non_requirement_years_closed_or_title_words(post):
+    assert len(parse_offers(raw_comment(post), junior_only=False)) == 1
+
+
+@pytest.mark.parametrize(
+    "post",
+    [
+        "Co | Data Engineer | Remote<p>Python. 3+ years of experience.",
+        "Co | Data Engineer | Remote<p>Python. 3-5 years experience required.",
+        "Co | Data Engineer | Remote<p>Python with 4 years in production systems.",
+        "Co | Data Engineer | Remote<p>Python, 5+ YoE.",
+    ],
+)
+def test_parse_drops_experience_requirements_of_three_years_or_more(post):
+    assert parse_offers(raw_comment(post), junior_only=False) == []
+
+
+def test_parse_drops_business_development_and_commission_only_roles():
+    post = (
+        "Co | Business Development Manager (Freelance, Commission-only) | "
+        "REMOTE (Worldwide) | Contract<p>We build Python and RAG apps."
+    )
+
+    assert parse_offers(raw_comment(post), junior_only=False) == []

@@ -62,7 +62,12 @@ TARGET_ROLE = whole_words(
         "ai engineer",
     ]
 )
-CLOSED = whole_words(["no longer", "closed", "filled"])
+# "Position filled", "applications closed": not "roles that close once filled"
+CLOSED = re.compile(
+    r"\bno longer\b|\b(?:positions?|roles?|jobs?|applications?|hiring)\s+"
+    r"(?:(?:has|have|is|are)\s+(?:been\s+)?)?(?:now\s+)?(?:closed|filled)\b",
+    re.IGNORECASE,
+)
 # dealbreakers: dropped before Groq, no email is worth these
 VISA = whole_words(US_ONLY_KEYWORDS)
 # "Remote (Canada)", "(EEA)", "(US)" tie the job to a region: dropped unless the
@@ -92,13 +97,15 @@ PROFILE = whole_words(
         "pytorch",
         "cuda",
         "transformers",
-        "senior",
-        "founding",
-        "lead",
-        "staff",
-        "principal",
-        "director",
     ]
+)
+# a seniority level, not any "lead"/"staff": "Chief of Staff" or "you'll lead
+# technical discovery" are not roles (both dropped fitting posts in Nov 2026)
+ROLE_NOUN = r"(?=\s+(?:[\w-]+\s+)?(?:engineers?|developers?|scientists?)\b)"
+SENIORITY = re.compile(
+    rf"\b(?:senior|sr\b\.?|principal|director|(?:founding|staff|lead){ROLE_NOUN}"
+    r"|(?:tech|team|engineering)\s+lead)\b",
+    re.IGNORECASE,
 )
 # must say it's junior: a post that doesn't is assumed to want experience
 JUNIOR = whole_words(
@@ -107,12 +114,23 @@ JUNIOR = whole_words(
         "entry level",
         "entry-level",
         "new grad",
+        "new grads",
         "trainee",
         "associate",
         "apprentice",
     ]
 )
-OFF_TITLE = whole_words(["designer", "sales", "marketing", "product manager"])
+OFF_TITLE = whole_words(
+    [
+        "designer",
+        "sales",
+        "marketing",
+        "product manager",
+        "business development",
+        "commission-only",
+        "commission only",
+    ]
+)
 # candidates who post in "Who is hiring?" by mistake
 JOB_SEEKER = re.compile(
     r"looking for (?:[\w/-]+,? ){0,8}?(?:opportunities|roles|positions)\b"
@@ -123,7 +141,18 @@ JOB_SEEKER = re.compile(
 RUST = whole_words(["rust"])
 PYTHON = whole_words(["python"])
 ANTI_AI = whole_words(["ai generated code", "ai-generated code"])
-YEARS = re.compile(r"(\d+)\s*\+?\s*(?:years|yrs)", re.IGNORECASE)
+# a requirement: "3+ years." / "3-5 years experience" / "4 years in production";
+# a range counts by its lower bound ("0–3 years"); "profitable 4+ years," or
+# "5+ years of curiosity" are not one
+YEARS = re.compile(
+    r"(\d+)(?:\s*(?:-|–|—|to)\s*\d+)?\s*\+?\s*(?:years?|yrs?|yoe)\b"
+    r"(?=\s*(?:[.;:)]|$)"
+    r"|\s+(?:of\s+)?(?:[\w-]+\s+){0,3}?(?:exp|experience)\b"
+    r"|\s+(?:in|with|of)\s+(?:python|backend|software|data|production"
+    r"|professional|industry|hands-on|building))",
+    re.IGNORECASE | re.MULTILINE,
+)
+HEADER_TAIL_CHARS = 40  # a header without <p> runs into the description
 REMOTE = whole_words(["remote", "worldwide", "latam"])
 LATAM = whole_words(
     ["latam", "latin america", "south america", "americas", "argentina"]
@@ -201,14 +230,41 @@ def latest_hiring_thread(session: requests.Session) -> str:
 # ===== STEP 2 - EVALUATE: deterministic filter, a rejected post never reaches Groq =====
 
 
+def _header(text: str) -> tuple[str, str]:
+    """(HN header "Company | Role | Location | ...", the rest of the post).
+
+    Without a <p> after it, the header line runs into the description: only
+    the start of its last field stays in the header.
+    """
+    line, _, rest = text.partition("\n")
+    head, pipe, _ = line.rpartition("|")
+    cut = len(head) + len(pipe) + HEADER_TAIL_CHARS
+    return line[:cut], f"{line[cut:]}\n{rest}"
+
+
+def _senior_only(header: str, body: str) -> bool:
+    """A senior role with no entry-level one beside it.
+
+    The header is judged alone: "Staff Engineer | Remote" stays senior even if
+    the body says "junior" somewhere; "New grads + Principal engineers" names
+    an entry-level role, so it stays.
+    """
+    if SENIORITY.search(header):
+        return not JUNIOR.search(header)
+    return bool(SENIORITY.search(body)) and not JUNIOR.search(f"{header}\n{body}")
+
+
 def _dealbreaker(text: str) -> bool:
-    years = [int(n) for n in YEARS.findall(text)]
+    header, body = _header(text)
+    # an entry-level role in the header: its years are a range or company facts
+    years = [] if JUNIOR.search(header) else [int(n) for n in YEARS.findall(text)]
     on_site = ON_SITE.search(text) and not GLOBAL.search(text)
-    off_title = OFF_TITLE.search(text.splitlines()[0])
+    off_title = OFF_TITLE.search(header)
     return bool(
         VISA.search(text)
         or any(not OPEN_REGION.search(r) for r in REMOTE_REGION.findall(text))
         or PROFILE.search(text)
+        or _senior_only(header, body)
         or on_site
         or off_title
         or JOB_SEEKER.search(text)

@@ -48,7 +48,7 @@ Each module follows the same loop: **observe → evaluate → act → check the 
 
 LLMs are confidently wrong, so the agent never trusts a reply as is.
 
-- **474 automated tests** (pytest) cover the scrapers, filters, matcher and
+- **536 automated tests** (pytest) cover the scrapers, filters, matcher and
   guardrails. Scrapers run on saved API/RSS fixtures, and the LLM is mocked, so the suite
   runs offline in about 3 seconds.
 - **Deterministic filter before the LLM.** Hard rules drop posts that
@@ -75,7 +75,8 @@ LLMs are confidently wrong, so the agent never trusts a reply as is.
 | `gmail_drafts.py` | `cold_outreach.py --gmail-drafts` saves each founder email as a Gmail **draft** (scope `gmail.compose`). It never sends. |
 | `analytics.py` | Real response rate from `03_tracking/applications.csv`: total, mature applications (14+ days), answers, and the same rate per channel. |
 | `applied.py` | Companies in `03_tracking/applied.txt` (`company | status`) are dropped before any Groq call, in every flow. |
-| `pitch.py` | Every pitch uses your private giga prompt (below) as the system prompt. |
+| `pitch.py` | Every pitch uses your private giga prompt (below) as the system prompt. A guardrail flags scale words and figures that neither your profile nor the offer contains ("massive", ">10M events daily"): one retry, then the pitch is marked for review. |
+| `daily_digest.py` | Every scheduled run is logged to `03_tracking/logs/runs.jsonl`; after its daily run, `outbox.py` sends a Telegram digest (radar runs and alerts in 24 h, new and pending pitches, log errors), so silence never hides a broken task. |
 
 ## Free Giga Prompt for Freelancers
 
@@ -118,7 +119,7 @@ Requires Python 3.11+. Every script runs from `02_automation/`.
    python -m venv venv && source venv/bin/activate   # Windows: venv\Scripts\activate
    pip install -r requirements.txt
    cd 02_automation
-   python -m pytest -q          # 474 tests, offline, no keys needed
+   python -m pytest -q          # 536 tests, offline, no keys needed
    ```
 
 2. **Configure** — `cp .env.example .env`, then fill in:

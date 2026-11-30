@@ -21,6 +21,7 @@ from config import (
     TELEGRAM_BOT_TOKEN,
     TELEGRAM_CHAT_ID,
     TRACKING_DIR,
+    record_run,
     setup_logging,
 )
 from hn_radar import fetch_hn_offers, offer_message
@@ -133,6 +134,7 @@ def main() -> None:
         print("mensaje de prueba enviado")
         return
     summary = run(session)
+    record_run("radar_watch", summary)
     logger.info("radar_watch: %s", summary)
     print(summary)
 

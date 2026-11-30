@@ -75,6 +75,7 @@ def save_token(token_json: str) -> None:
 
 def gmail_session() -> requests.Session:  # pragma: no cover - needs a browser
     """Authorized session; opens the OAuth consent page the first time."""
+    from google.auth.exceptions import RefreshError
     from google.auth.transport.requests import AuthorizedSession, Request
     from google.oauth2.credentials import Credentials
     from google_auth_oauthlib.flow import InstalledAppFlow
@@ -85,8 +86,12 @@ def gmail_session() -> requests.Session:  # pragma: no cover - needs a browser
         else None
     )
     if creds and creds.expired and creds.refresh_token:
-        creds.refresh(Request())
-    elif not creds or not creds.valid:
+        try:
+            creds.refresh(Request())
+        except RefreshError:
+            # an OAuth app in "Testing" mode revokes refresh tokens after 7 days
+            creds = None
+    if not creds or not creds.valid:
         if not CLIENT_SECRET.exists():
             raise FileNotFoundError(f"OAuth client missing: {CLIENT_SECRET}")
         flow = InstalledAppFlow.from_client_secrets_file(str(CLIENT_SECRET), SCOPES)
