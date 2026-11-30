@@ -38,9 +38,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -61,7 +61,7 @@ jobs:
           if [ -n "$APPLIED_TXT" ]; then printf '%s' "$APPLIED_TXT" > 03_tracking/applied.txt; fi
 
       - name: Restore alerted links
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: 03_tracking/hn_notified.json
           key: hn-notified-${{ github.run_id }}
@@ -87,7 +87,7 @@ jobs:
 
       - name: Save alerted links
         if: always() && hashFiles('03_tracking/hn_notified.json') != ''
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: 03_tracking/hn_notified.json
           key: hn-notified-${{ github.run_id }}
