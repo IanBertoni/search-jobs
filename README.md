@@ -48,7 +48,7 @@ Each module follows the same loop: **observe → evaluate → act → check the 
 
 LLMs are confidently wrong, so the agent never trusts a reply as is.
 
-- **554 automated tests** (pytest) cover the scrapers, filters, matcher and
+- **595 automated tests** (pytest) cover the scrapers, filters, matcher and
   guardrails. Scrapers run on saved API/RSS fixtures, and the LLM is mocked, so the suite
   runs offline in about 3 seconds.
 - **Deterministic filter before the LLM.** Hard rules drop posts that
@@ -119,14 +119,14 @@ Requires Python 3.11+. Every script runs from `02_automation/`.
    python -m venv venv && source venv/bin/activate   # Windows: venv\Scripts\activate
    pip install -r requirements.txt
    cd 02_automation
-   python -m pytest -q          # 554 tests, offline, no keys needed
+   python -m pytest -q          # 595 tests, offline, no keys needed
    ```
 
 2. **Configure** — `cp .env.example .env`, then fill in:
 
    | Variable | Needed by | Where to get it |
    |---|---|---|
-   | `GROQ_API_KEY` | every pitch and judgment (`outbox.py`, `cold_outreach.py`, `radar_watch.py`, `tailoring_engine.py`) | free key at console.groq.com |
+   | `GROQ_API_KEY` | every pitch and judgment (`outbox.py`, `cold_outreach.py`, `radar_watch.py`, `tailoring_engine.py`, `cv_tailor.py`) | free key at console.groq.com |
    | `TELEGRAM_BOT_TOKEN` | `radar_watch.py` | create a bot with @BotFather |
    | `TELEGRAM_CHAT_ID` | `radar_watch.py` | send your bot a message, then open `https://api.telegram.org/bot<TOKEN>/getUpdates` |
 
@@ -165,6 +165,7 @@ Requires Python 3.11+. Every script runs from `02_automation/`.
    python -m scrapers.getonboard_scraper     # collect leads (Get on Board, AI-training feeds)
    python apply_today.py                     # today's shortlist in 03_tracking/to_apply.md
    python tailoring_engine.py --top 5        # pitch + CV per lead
+   python cv_tailor.py --outbox <link>       # ATS-tailored CV (HTML + PDF + report); --file or stdin for a pasted offer
    python analytics.py                       # real response rate
    ```
 
