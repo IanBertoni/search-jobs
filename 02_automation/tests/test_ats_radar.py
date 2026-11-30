@@ -111,6 +111,26 @@ def test_candidates_keep_tech_roles_doable_from_argentina_without_senior_titles(
     assert titles == ["Data Engineer - Open Application", "Python SDK Engineer"]
 
 
+def test_candidates_keep_bridge_roles_qa_and_technical_support():
+    jobs = [
+        job("QA Tester"),
+        job("Technical Support Specialist"),
+        job("Customer Support Representative"),
+        job("Quality Assurance Analyst"),
+        job("Support Manager"),
+        job("Account Executive"),
+    ]
+
+    titles = [j["titulo"] for j in candidates(jobs)]
+
+    assert titles == [
+        "QA Tester",
+        "Technical Support Specialist",
+        "Customer Support Representative",
+        "Quality Assurance Analyst",
+    ]
+
+
 def groq_session(*replies) -> MagicMock:
     session = MagicMock()
     session.post.side_effect = [

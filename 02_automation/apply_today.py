@@ -15,7 +15,10 @@ from config import (
     AI_CONTEXT_KEYWORDS,
     AI_TRAINING_MIN_SCORE,
     BLACKLIST_KEYWORDS,
+    BRIDGE_KEYWORDS,
     BROAD_TITLE_KEYWORDS,
+    ENTRY_KEYWORDS,
+    ENTRY_TECH_KEYWORDS,
     FIT_TITLE_KEYWORDS,
     MIN_SCORE,
     PROFILE,
@@ -47,6 +50,18 @@ logger = logging.getLogger(__name__)
 
 PROFILE_TITLE = whole_words(PROFILE_KEYWORDS)
 BLACKLIST = whole_words(BLACKLIST_KEYWORDS)
+BRIDGE_TITLE = whole_words(BRIDGE_KEYWORDS)
+# a bridge title is dropped only by the blacklist words that aren't bridge ones
+# ("sales" yes, "support" no)
+BRIDGE_BLACKLIST = whole_words(
+    [
+        w
+        for w in BLACKLIST_KEYWORDS
+        if not any(whole_words([w]).search(b) for b in BRIDGE_KEYWORDS)
+    ]
+)
+ENTRY_TITLE = whole_words(ENTRY_KEYWORDS)
+ENTRY_TECH = whole_words(ENTRY_TECH_KEYWORDS)
 BROAD_TITLE = whole_words(BROAD_TITLE_KEYWORDS)
 AI_CONTEXT = whole_words(AI_CONTEXT_KEYWORDS)
 FIT_TITLE = whole_words(FIT_TITLE_KEYWORDS)
@@ -215,7 +230,13 @@ def matches_profile(leads: pd.DataFrame) -> pd.Series:
         | titles.str.contains(AI_TRAINING_TITLE)
         | broad
     )
-    return wanted & ~titles.str.contains(BLACKLIST)
+    # bridge roles: QA, technical support or an entry-level dev title
+    bridge = titles.str.contains(BRIDGE_TITLE) | (
+        titles.str.contains(ENTRY_TITLE) & titles.str.contains(ENTRY_TECH)
+    )
+    return (wanted & ~titles.str.contains(BLACKLIST)) | (
+        bridge & ~titles.str.contains(BRIDGE_BLACKLIST)
+    )
 
 
 def select_top(leads: pd.DataFrame, min_score: int = MIN_SCORE) -> pd.DataFrame:

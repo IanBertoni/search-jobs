@@ -54,6 +54,27 @@ BROAD_TITLE_KEYWORDS = _env(
     "software engineer,backend engineer,python developer",
     _keywords,
 )
+# bridge roles for quick income (2026-11-30): QA and technical support titles
+# count even if BLACKLIST_KEYWORDS names "support"/"soporte"
+BRIDGE_KEYWORDS = _env(
+    "BRIDGE_KEYWORDS",
+    "qa,quality assurance,tester,testing,test automation,sdet,support engineer"
+    ",technical support,tech support,customer support,product support"
+    ",application support,soporte,soporte técnico,mesa de ayuda,help desk",
+    _keywords,
+)
+# entry-level titles count when they also name a dev word ("Junior Python
+# Developer", not "Trainee Account Executive")
+ENTRY_KEYWORDS = _env(
+    "ENTRY_KEYWORDS",
+    "junior,jr,trainee,entry level,entry-level,graduate,new grad",
+    _keywords,
+)
+ENTRY_TECH_KEYWORDS = _env(
+    "ENTRY_TECH_KEYWORDS",
+    "developer,desarrollador,programador,engineer,ingeniero,python,backend,software,qa",
+    _keywords,
+)
 AI_CONTEXT_KEYWORDS = _env(
     "AI_CONTEXT_KEYWORDS", "llm,rag,data pipeline,data pipelines,ai", _keywords
 )

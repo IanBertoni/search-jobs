@@ -461,3 +461,8 @@ def test_main_full_success_replaces_same_day_snapshot(run_main):
     )
 
     assert len(snapshot) == 12
+
+
+def test_sources_search_bridge_roles_qa_and_support():
+    for query in ("qa", "soporte", "support"):
+        assert ("search/jobs", {"query": query}) in SOURCES

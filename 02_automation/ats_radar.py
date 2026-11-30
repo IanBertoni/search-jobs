@@ -23,6 +23,7 @@ from datetime import UTC, datetime
 import requests
 
 from config import (
+    BRIDGE_KEYWORDS,
     GROQ_API_KEY,
     REQUEST_DELAY_S,
     TARGET_REGIONS,
@@ -97,6 +98,8 @@ TECH_TITLE = whole_words(
         "engineer",
         "scientist",
         "integrations",
+        "support",  # with BRIDGE_KEYWORDS: QA and technical support roles
+        *BRIDGE_KEYWORDS,
     ]
 )
 SENIOR_TITLE = whole_words(

@@ -37,6 +37,10 @@ SOURCES = [
     ("search/jobs", {"query": "evaluator"}),
     ("search/jobs", {"query": "trainer"}),
     ("companies/toloka-ai/jobs", {}),  # Mindrift
+    # bridge roles for quick income (2026-11-30): QA and technical support
+    ("search/jobs", {"query": "qa"}),
+    ("search/jobs", {"query": "soporte"}),
+    ("search/jobs", {"query": "support"}),
 ]
 PER_PAGE = 100
 TIMEOUT_S = 10

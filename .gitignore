@@ -18,7 +18,7 @@ venv/
 # personal data: job applications, leads, tailored CVs
 03_tracking/
 01_assets/cv/*.pdf
-cv-*.html
+cv*.html
 # leak scan / filter-repo leftovers
 leak_report.json
 replacements.txt
