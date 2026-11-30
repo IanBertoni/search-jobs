@@ -98,3 +98,25 @@ def gmail_session() -> requests.Session:  # pragma: no cover - needs a browser
         creds = flow.run_local_server(port=0)
     save_token(creds.to_json())
     return AuthorizedSession(creds)
+
+
+def cached_session() -> requests.Session | None:  # pragma: no cover - needs a token
+    """Authorized session from the saved token, or None: never opens a browser.
+
+    For scheduled runs (followup.py from outbox.py): no token yet, or a refresh
+    token Google revoked, means no Gmail today, not a task stuck on a consent page.
+    """
+    from google.auth.exceptions import RefreshError
+    from google.auth.transport.requests import AuthorizedSession, Request
+    from google.oauth2.credentials import Credentials
+
+    if not TOKEN.exists():
+        return None
+    creds = Credentials.from_authorized_user_file(str(TOKEN), SCOPES)
+    if creds.expired and creds.refresh_token:
+        try:
+            creds.refresh(Request())
+        except RefreshError:
+            return None
+        save_token(creds.to_json())
+    return AuthorizedSession(creds) if creds.valid else None

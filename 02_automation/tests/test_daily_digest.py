@@ -136,3 +136,22 @@ def test_send_digest_logs_a_telegram_failure_instead_of_raising(
     send_digest(outbox_state(), MagicMock(), now=NOW)
 
     assert "401" in caplog.text
+
+
+def test_digest_message_includes_the_followups_line():
+    text = digest_message(
+        outbox_state(), [], 0, date(2026, 12, 1), followups="Seguimientos: 2 nuevos"
+    )
+
+    assert text.endswith("Seguimientos: 2 nuevos")
+
+
+def test_send_digest_passes_the_followups_line(monkeypatch, tmp_path):
+    sent = MagicMock()
+    monkeypatch.setattr(daily_digest, "send_telegram", sent)
+    monkeypatch.setattr(daily_digest, "RUNS_LOG", tmp_path / "runs.jsonl")
+    monkeypatch.setattr(daily_digest, "LOG_DIR", tmp_path)
+
+    send_digest(outbox_state(), MagicMock(), now=NOW, followups="Seguimientos: x")
+
+    assert "Seguimientos: x" in sent.call_args.args[0]

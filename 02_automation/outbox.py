@@ -26,6 +26,7 @@ from applied import drop_applied, load_applied
 from ats_radar import VERDICT_ORDER, candidates, fetch_all, screen
 from config import GROQ_API_KEY, TRACKING_DIR, record_run, setup_logging
 from daily_digest import send_digest
+from followup import daily_followups
 from pitch import OFFER_CHARS, draft, load_system_prompt
 
 STATE = TRACKING_DIR / "ats_outbox_state.json"
@@ -225,7 +226,9 @@ def main() -> None:
     state = build(session)
     pending = [x for x in state["order"] if x not in set(state["sent"])]
     record_run("outbox", {"pendientes": len(pending)})
-    send_digest(state, session)  # daily run: also proves the radar is alive
+    # daily run: follow-ups first so the digest reports them; the digest also
+    # proves the radar is alive
+    send_digest(state, session, followups=daily_followups())
     print(f"{len(pending)} pitches en el outbox -> {OUTPUT}")
 
 

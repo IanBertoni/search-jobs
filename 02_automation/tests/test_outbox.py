@@ -244,13 +244,17 @@ def test_main_run_records_the_run_and_sends_the_daily_digest(tmp_path, monkeypat
     monkeypatch.setattr(outbox, "build", lambda _s: state)
     runs, digests = [], []
     monkeypatch.setattr(outbox, "record_run", lambda *a: runs.append(a))
-    monkeypatch.setattr(outbox, "send_digest", lambda st, _s: digests.append(st))
+    monkeypatch.setattr(
+        outbox, "send_digest", lambda st, _s, followups: digests.append((st, followups))
+    )
+    # follow-ups run before the digest and land in it (never on the real files)
+    monkeypatch.setattr(outbox, "daily_followups", lambda: "Seguimientos: 1 nuevos")
     monkeypatch.setattr("sys.argv", ["outbox.py"])
 
     outbox.main()
 
     assert runs == [("outbox", {"pendientes": 1})]
-    assert digests == [state]
+    assert digests == [(state, "Seguimientos: 1 nuevos")]
 
 
 def entry(slug: str, n: int, verdict: str = "apply", publicado: str = "2026-11-20"):

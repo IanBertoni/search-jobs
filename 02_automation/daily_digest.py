@@ -73,7 +73,9 @@ def _outbox_line(state: dict, today: date) -> str:
     )
 
 
-def digest_message(state: dict, runs: list[dict], errors: int, today: date) -> str:
+def digest_message(
+    state: dict, runs: list[dict], errors: int, today: date, followups: str = ""
+) -> str:
     lines = [
         f"📊 Resumen diario {today.isoformat()}",
         _radar_line(runs),
@@ -81,16 +83,25 @@ def digest_message(state: dict, runs: list[dict], errors: int, today: date) -> s
     ]
     if errors:
         lines.append(f"Errores en los logs de ayer y hoy: {errors} (03_tracking/logs)")
+    if followups:  # followup.py's line, from outbox.py's daily run
+        lines.append(followups)
     return "\n".join(lines)
 
 
 def send_digest(
-    state: dict, session: requests.Session, now: datetime | None = None
+    state: dict,
+    session: requests.Session,
+    now: datetime | None = None,
+    followups: str = "",
 ) -> None:
     """Build and send the digest; a Telegram failure is logged, never raised."""
     now = now or datetime.now(UTC)
     text = digest_message(
-        state, recent_runs(RUNS_LOG, now), error_count(LOG_DIR, now.date()), now.date()
+        state,
+        recent_runs(RUNS_LOG, now),
+        error_count(LOG_DIR, now.date()),
+        now.date(),
+        followups,
     )
     try:
         send_telegram(text, session)
