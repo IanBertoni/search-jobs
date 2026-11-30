@@ -119,6 +119,50 @@ SENIOR_TITLE = whole_words(
         "iv",
     ]
 )
+# "engineer"/"software" let almost any role in: these never fit the profile
+# (seen in the OUTBOX on 2026-11-30: AppSec, DevRel, Linux, productivity...)
+OFF_PROFILE_TITLE = whole_words(
+    [
+        "security",
+        "appsec",
+        "devsecops",
+        "devrel",
+        "developer relations",
+        "developer advocate",
+        "productivity",
+        "devops",
+        "sre",
+        "site reliability",
+        "firmware",
+        "embedded",
+        "kernel",
+        "linux",
+        "ios",
+        "android",
+        "mobile",
+        "frontend",
+        "front-end",
+        "designer",
+        "sales engineer",  # not "sales": "Data Scientist (Sales)" fits
+        "account executive",
+        "network",
+        "hardware",
+    ]
+)
+# a "stretch" verdict only reaches the OUTBOX for these: Python, data, AI, QA, support
+PRIORITY_TITLE = whole_words(
+    [
+        "python",
+        "data",
+        "ai",
+        "ml",
+        "machine learning",
+        "llm",
+        "analytics",
+        "support",
+        *BRIDGE_KEYWORDS,
+    ]
+)
 FROM_TARGET_REGION = whole_words(TARGET_REGIONS)  # set it in .env
 REMOTE_WORDS = re.compile(r"remote|remoto|[\W_]", re.IGNORECASE)
 
@@ -234,8 +278,19 @@ def candidates(jobs: list[dict]) -> list[dict]:
         for j in jobs
         if TECH_TITLE.search(j["titulo"])
         and not SENIOR_TITLE.search(j["titulo"])
+        and not OFF_PROFILE_TITLE.search(j["titulo"])
         and location_ok(j["ubicacion"], j["remoto"])
     ]
+
+
+def outbox_worthy(job: dict) -> bool:
+    """Judged job worth a pitch: not off-profile; "stretch" only for priority roles.
+
+    Also applied to drafts stored before these rules existed (outbox, kit).
+    """
+    if OFF_PROFILE_TITLE.search(job["titulo"]):
+        return False
+    return job["verdict"] != "stretch" or bool(PRIORITY_TITLE.search(job["titulo"]))
 
 
 def _clip(text: str) -> str:

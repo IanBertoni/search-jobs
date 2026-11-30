@@ -23,7 +23,7 @@ import requests
 
 from analytics import APPLICATIONS_CSV, Application, append_applications
 from applied import drop_applied, load_applied
-from ats_radar import VERDICT_ORDER, candidates, fetch_all, screen
+from ats_radar import VERDICT_ORDER, candidates, fetch_all, outbox_worthy, screen
 from config import GROQ_API_KEY, TRACKING_DIR, record_run, setup_logging
 from daily_digest import send_digest
 from followup import daily_followups
@@ -78,7 +78,8 @@ def update(
     """New state: unseen jobs judged, a pitch for each that fits (none mutated)."""
     seen = set(state["drafts"]) | set(state["skipped"]) | set(state["sent"])
     new = [j for j in jobs if j["link"] not in seen][:limit]
-    fits = screen(new, session)
+    # before the pitch: an off-profile "stretch" costs no second Groq call
+    fits = [j for j in screen(new, session) if outbox_worthy(j)]
     fit_links = {j["link"] for j in fits}
     drafts = dict(state["drafts"])
     for job in fits:
@@ -162,7 +163,9 @@ def render(state: dict, today: date | None = None) -> str:
     ready = [
         state["drafts"][link]
         for link in state["order"]
-        if link in state["drafts"] and link not in sent
+        if link in state["drafts"]
+        and link not in sent
+        and outbox_worthy(state["drafts"][link]["job"])
     ]
     newest = sorted(ready, key=lambda d: d["job"]["publicado"], reverse=True)
     ordered = sorted(newest, key=lambda d: VERDICT_ORDER.get(d["job"]["verdict"], 9))

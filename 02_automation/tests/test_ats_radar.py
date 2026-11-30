@@ -13,6 +13,7 @@ from ats_radar import (
     greenhouse_jobs,
     lever_jobs,
     location_ok,
+    outbox_worthy,
     render,
     screen,
 )
@@ -246,3 +247,50 @@ def test_portal_companies_join_the_radar_without_duplicate_boards():
     assert set(ats_radar.PORTAL_COMPANIES) <= set(ats_radar.COMPANIES)
     assert len(set(ats_radar.COMPANIES)) == len(ats_radar.COMPANIES)
     assert {ats for ats, _ in ats_radar.COMPANIES} <= set(ats_radar.BOARD_URLS)
+
+
+def test_candidates_drop_off_profile_titles_seen_in_the_outbox():
+    # the 7 freshest OUTBOX postings on 2026-11-30, plus false-positive controls
+    jobs = [
+        job("Engineering Productivity Engineer"),
+        job("AppSec Engineer"),
+        job("Graduate Software Engineer, Open Source and Linux, Canonical Ubuntu"),
+        job("Developer Relations Engineer"),
+        job("Technical Support Engineer"),
+        job("AI-Native Detection and Triage Engineer"),  # title can't tell: Groq does
+        job("Billing Support Specialist"),
+        job("Site Reliability Engineer"),
+        job("Ubuntu Sales Engineer (Entry-Level)"),
+        job("Data Scientist (Sales)"),
+        job("Software Engineer - AI Tooling Infrastructure"),
+    ]
+
+    titles = [j["titulo"] for j in candidates(jobs)]
+
+    assert titles == [
+        "Technical Support Engineer",
+        "AI-Native Detection and Triage Engineer",
+        "Billing Support Specialist",
+        "Data Scientist (Sales)",
+        "Software Engineer - AI Tooling Infrastructure",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("titulo", "verdict", "worthy"),
+    [
+        ("Python Engineer", "apply", True),
+        ("Microservices Engineer", "apply", True),
+        ("Software Engineer - Auth", "?", True),
+        # stretch only for the priority roles: Python, data, AI, QA, support
+        ("Billing Support Specialist", "stretch", True),
+        ("FinOps Data Engineer", "stretch", True),
+        ("Software Engineer - Python and K8s", "stretch", True),
+        ("Golang Engineer", "stretch", False),
+        ("Software Engineer - Turso", "stretch", False),
+        # drafts stored before the title filter existed
+        ("AppSec Engineer", "apply", False),
+    ],
+)
+def test_outbox_worthy_keeps_stretch_only_for_priority_roles(titulo, verdict, worthy):
+    assert outbox_worthy({"titulo": titulo, "verdict": verdict}) is worthy

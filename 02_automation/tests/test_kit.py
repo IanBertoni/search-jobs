@@ -198,3 +198,24 @@ def test_index_puts_low_coverage_kits_in_their_own_section(tmp_path, fake_tailor
 
     low = index.index("Cobertura baja")
     assert index.index("Acme") < low < index.index("Beta")
+
+
+def test_pick_hides_drafts_no_longer_worth_the_outbox():
+    golang = {
+        **job("https://z/1", "Gol", "2026-11-29", "stretch"),
+        "titulo": "Golang Engineer",
+    }
+    state = state_with(golang, job("https://z/2", "Acme", "2026-11-20"))
+
+    assert [d["job"]["link"] for d in pick(state, TODAY, 10, 30, {})] == ["https://z/2"]
+
+
+def test_index_hides_kits_of_drafts_no_longer_worth_the_outbox(tmp_path, fake_tailor):
+    golang = {
+        **job("https://z/1", "Gol", "2026-11-29", "stretch"),
+        "titulo": "Golang Engineer",
+    }
+    state = state_with(golang)
+    build_kit(state["drafts"]["https://z/1"], tmp_path, CV_HTML, MagicMock(), pdf=False)
+
+    assert "Gol" not in render_index(state, tmp_path)

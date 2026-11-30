@@ -299,3 +299,36 @@ def test_render_marks_postings_open_for_more_than_six_months():
 
     assert "abierta hace 2100 días" in a
     assert "abierta hace" not in b
+
+
+def test_update_skips_stretch_outside_the_priority_roles_without_a_pitch(monkeypatch):
+    monkeypatch.setattr(outbox, "screen", fake_screen({"a": "stretch", "b": "stretch"}))
+    pitched = []
+    monkeypatch.setattr(
+        outbox, "draft", lambda _s, user, _x: pitched.append(user) or "P"
+    )
+    jobs = [job("a", titulo="Golang Engineer"), job("b", titulo="Support Engineer")]
+
+    state = update(jobs, EMPTY, MagicMock(), "S")
+
+    assert list(state["drafts"]) == [job("b")["link"]]
+    assert state["skipped"] == [job("a")["link"]]
+    assert len(pitched) == 1  # no Groq call spent on the Golang role
+
+
+def test_render_hides_stored_drafts_no_longer_worth_the_outbox():
+    golang = {**job("a", titulo="Golang Engineer"), "verdict": "stretch", "reason": "r"}
+    data = {**job("b"), "verdict": "apply", "reason": "r"}
+    state = {
+        **EMPTY,
+        "drafts": {
+            golang["link"]: {"job": golang, "pitch": "PG"},
+            data["link"]: {"job": data, "pitch": "PD"},
+        },
+        "order": [golang["link"], data["link"]],
+    }
+
+    text = render(state, date(2026, 11, 30))
+
+    assert "PD" in text
+    assert "Golang" not in text

@@ -22,6 +22,7 @@ import requests
 from bs4 import BeautifulSoup
 
 from applied import drop_applied, load_applied
+from ats_radar import outbox_worthy
 from config import GROQ_API_KEY, PROFILE, TRACKING_DIR, setup_logging
 from cv_tailor import export_pdf, tailor_cv
 from outbox import MAX_PER_COMPANY, STATE, job_message, load_state
@@ -55,7 +56,9 @@ def pick(
     live = [
         state["drafts"][link]
         for link in state["order"]
-        if link in state["drafts"] and link not in sent
+        if link in state["drafts"]
+        and link not in sent
+        and outbox_worthy(state["drafts"][link]["job"])
     ]
     allowed = {j["link"] for j in drop_applied([d["job"] for d in live], applied)}
     fresh = [
@@ -170,7 +173,16 @@ def render_index(state: dict, root: Path) -> str:
         json.loads(path.read_text(encoding="utf-8")) for path in root.glob(f"*/{META}")
     ]
     pending = sorted(
-        (m for m in metas if m["link"] not in sent),
+        (
+            m
+            for m in metas
+            if m["link"] not in sent
+            # kits built before the OUTBOX rules got stricter (ats_radar)
+            and (
+                m["link"] not in state["drafts"]
+                or outbox_worthy(state["drafts"][m["link"]]["job"])
+            )
+        ),
         key=lambda m: m["publicado"] or "0",
         reverse=True,
     )
