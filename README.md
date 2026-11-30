@@ -48,7 +48,7 @@ Each module follows the same loop: **observe → evaluate → act → check the 
 
 LLMs are confidently wrong, so the agent never trusts a reply as is.
 
-- **536 automated tests** (pytest) cover the scrapers, filters, matcher and
+- **554 automated tests** (pytest) cover the scrapers, filters, matcher and
   guardrails. Scrapers run on saved API/RSS fixtures, and the LLM is mocked, so the suite
   runs offline in about 3 seconds.
 - **Deterministic filter before the LLM.** Hard rules drop posts that
@@ -119,7 +119,7 @@ Requires Python 3.11+. Every script runs from `02_automation/`.
    python -m venv venv && source venv/bin/activate   # Windows: venv\Scripts\activate
    pip install -r requirements.txt
    cd 02_automation
-   python -m pytest -q          # 536 tests, offline, no keys needed
+   python -m pytest -q          # 554 tests, offline, no keys needed
    ```
 
 2. **Configure** — `cp .env.example .env`, then fill in:
