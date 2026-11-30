@@ -116,3 +116,22 @@ def test_append_applications_keeps_rows_without_a_link(tmp_path):
     no_link = Application(None, "Canonical", "Python", "", "ats", "pending")
 
     assert append_applications([no_link, no_link], csv) == 2
+
+
+def test_append_applications_neutralizes_spreadsheet_formulas(tmp_path):
+    # company and title come from job boards: a posting could carry a formula
+    path = tmp_path / "applications.csv"
+    evil = Application(
+        date(2026, 11, 30),
+        '=HYPERLINK("http://x")',
+        "@SUM(A1)",
+        "https://x/1",
+        "ats",
+        "pending",
+    )
+
+    append_applications([evil], path)
+
+    row = path.read_text(encoding="utf-8").splitlines()[1]
+    assert row.startswith("2026-11-30,\"'=HYPERLINK(")
+    assert ",'@SUM(A1)," in row

@@ -354,3 +354,19 @@ def test_fresh_drops_postings_older_than_15_days_and_keeps_undated_ones():
     ]
 
     assert [j["publicado"] for j in fresh(jobs, today)] == ["2026-11-15", "?"]
+
+
+def test_job_titles_and_companies_are_single_line():
+    raw = [
+        {
+            "attributes": {
+                "title": "Data\nEngineer\r\n",
+                "company": {"data": {"attributes": {"name": "Acme\tInc"}}},
+            },
+            "links": {"public_url": "https://www.getonbrd.com/jobs/x"},
+        }
+    ]
+
+    job_ = getonboard_jobs(raw)[0]
+
+    assert (job_["empresa"], job_["titulo"]) == ("Acme Inc", "Data Engineer")

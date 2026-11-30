@@ -184,8 +184,9 @@ logger = logging.getLogger(__name__)
 
 def _job(empresa, titulo, ubicacion, remoto, link, texto, publicado) -> dict:
     return {
-        "empresa": empresa,
-        "titulo": (titulo or "").strip(),
+        # one line each: board-controlled text ends up in markdown tables and CSVs
+        "empresa": " ".join(str(empresa or "").split()),
+        "titulo": " ".join((titulo or "").split()),
         "ubicacion": (ubicacion or "").strip(),
         "remoto": bool(remoto),
         "link": link or "?",

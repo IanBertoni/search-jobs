@@ -93,8 +93,17 @@ def append_applications(apps: list[Application], path: Path = APPLICATIONS_CSV) 
             writer.writerow(COLUMNS)
         for a in new:
             sent = a.fecha_envio.isoformat() if a.fecha_envio else ""
-            writer.writerow([sent, a.empresa, a.puesto, a.link, a.canal, a.estado])
+            row = [sent, _cell(a.empresa), _cell(a.puesto), _cell(a.link)]
+            writer.writerow([*row, a.canal, a.estado])
     return len(new)
+
+
+def _cell(value: str) -> str:
+    # company and title come from job boards: "=HYPERLINK(...)" would run as a
+    # formula when the CSV opens in a spreadsheet
+    if value[:1] in ("\t", "\r") or value.lstrip()[:1] in ("=", "+", "-", "@"):
+        return f"'{value}"
+    return value
 
 
 def summarize(apps: list[Application], today: date) -> Summary:
