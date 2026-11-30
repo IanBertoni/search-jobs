@@ -170,6 +170,10 @@ Requires Python 3.11+. Every script runs from `02_automation/`.
 
    To run the HN radar every 30 min, point Windows Task Scheduler (or cron) at
    `python radar_watch.py` with `02_automation/` as the working directory.
+   Or run it in the cloud with no PC on: `.github/workflows/radar.yml` (GitHub
+   Actions, every 30 min). Add the secrets listed at the top of that file and
+   set the repository variable `HN_RADAR_ENABLED=true`; then turn off the local
+   task so posts aren't alerted twice.
 
 Everything personal (`.env`, `.secrets/`, `03_tracking/`, the private giga
 prompt, CVs) is git-ignored. Before you push, check `git status` for anything

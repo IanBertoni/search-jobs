@@ -1,0 +1,79 @@
+# HN radar in the cloud: radar_watch.py every 30 min, without a PC turned on.
+#
+# Off until the repository variable HN_RADAR_ENABLED is "true" (Settings >
+# Secrets and variables > Actions > Variables), so forks and new users don't
+# run it by accident. When you turn it on, disable the local Task Scheduler
+# task (HNRadar): both would alert the same posts.
+#
+# Secrets (Settings > Secrets and variables > Actions > Secrets):
+#   GROQ_API_KEY, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID  required
+#   GIGA_PROMPT   contents of 01_assets/pitch/giga_prompt_private.txt (without
+#                 it the alerts go out without a pitch)
+#   PROFILE_JSON  contents of 01_assets/profile.json (else the example is used)
+#   APPLIED_TXT   contents of 03_tracking/applied.txt (optional)
+# Alerted links (03_tracking/hn_notified.json) live in the Actions cache, never
+# in the public repo. Logs of a public repo are public: radar_watch.py logs no
+# secrets, pitches or profile data, only counts and failing links.
+name: HN radar
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"  # GitHub may start scheduled runs a few minutes late
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hn-radar
+  cancel-in-progress: false
+
+jobs:
+  radar:
+    if: vars.HN_RADAR_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Private files from secrets
+        env:
+          GIGA_PROMPT: ${{ secrets.GIGA_PROMPT }}
+          PROFILE_JSON: ${{ secrets.PROFILE_JSON }}
+          APPLIED_TXT: ${{ secrets.APPLIED_TXT }}
+        run: |
+          mkdir -p 03_tracking
+          # an empty secret writes no file: the code falls back as documented above
+          if [ -n "$GIGA_PROMPT" ]; then printf '%s' "$GIGA_PROMPT" > 01_assets/pitch/giga_prompt_private.txt; fi
+          if [ -n "$PROFILE_JSON" ]; then printf '%s' "$PROFILE_JSON" > 01_assets/profile.json; fi
+          if [ -n "$APPLIED_TXT" ]; then printf '%s' "$APPLIED_TXT" > 03_tracking/applied.txt; fi
+
+      - name: Restore alerted links
+        uses: actions/cache/restore@v4
+        with:
+          path: 03_tracking/hn_notified.json
+          key: hn-notified-${{ github.run_id }}
+          restore-keys: hn-notified-
+
+      - name: Run the radar
+        working-directory: 02_automation
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python radar_watch.py
+
+      - name: Save alerted links
+        if: always() && hashFiles('03_tracking/hn_notified.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: 03_tracking/hn_notified.json
+          key: hn-notified-${{ github.run_id }}
