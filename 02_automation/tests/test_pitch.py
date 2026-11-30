@@ -4,7 +4,14 @@ import pytest
 import requests
 
 import pitch
-from pitch import PLACEHOLDER, draft, load_system_prompt, system_prompt
+from pitch import (
+    LANGUAGE_NOTE,
+    PLACEHOLDER,
+    draft,
+    load_system_prompt,
+    offer_language,
+    system_prompt,
+)
 
 GIGA = (
     f"Perfil: Alex, Data & AI Engineer.\n\nLA OFERTA:\n{PLACEHOLDER}\n\nSalida: pitch."
@@ -48,7 +55,7 @@ def test_draft_sends_the_giga_prompt_as_system_and_the_offer_as_user():
     messages = session.post.call_args.kwargs["json"]["messages"]
     assert messages == [
         {"role": "system", "content": "SYS"},
-        {"role": "user", "content": "the offer"},
+        {"role": "user", "content": "the offer" + LANGUAGE_NOTE["en"]},
     ]
 
 
@@ -124,3 +131,30 @@ def test_draft_keeps_the_flagged_first_pitch_when_the_retry_fails():
 
     assert result.startswith("⚠️ REVISAR")
     assert result.endswith("Massive.")
+
+
+ES_OFFER = (
+    "Empresa: Codeable\nRol: Analista de Datos\nUbicación: Peru\n\n"
+    "Buscamos una persona con experiencia en el diseño de dashboards para el "
+    "equipo de datos y que trabaje con SQL."
+)
+EN_OFFER = (
+    "Empresa: Acme\nRol: Data Engineer\nUbicación: Remote\n\n"
+    "We are looking for an engineer with experience in Python and SQL to join "
+    "our data team and build the pipelines for our customers."
+)
+
+
+def test_offer_language_ignores_the_spanish_labels_of_job_message():
+    assert offer_language(ES_OFFER) == "es"
+    assert offer_language(EN_OFFER) == "en"
+
+
+def test_draft_asks_for_the_pitch_in_the_language_of_the_offer():
+    session = groq_session("EL PITCH")
+
+    draft("SYS", ES_OFFER, session)
+
+    user = session.post.call_args.kwargs["json"]["messages"][1]["content"]
+    assert user == ES_OFFER + LANGUAGE_NOTE["es"]
+    assert "español" in LANGUAGE_NOTE["es"]

@@ -1,4 +1,5 @@
 import json
+from datetime import date
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -10,6 +11,9 @@ from ats_radar import (
     ashby_jobs,
     candidates,
     fetch_all,
+    fetch_getonboard,
+    fresh,
+    getonboard_jobs,
     greenhouse_jobs,
     lever_jobs,
     location_ok,
@@ -294,3 +298,59 @@ def test_candidates_drop_off_profile_titles_seen_in_the_outbox():
 )
 def test_outbox_worthy_keeps_stretch_only_for_priority_roles(titulo, verdict, worthy):
     assert outbox_worthy({"titulo": titulo, "verdict": verdict}) is worthy
+
+
+# ----- Get on Board as an OUTBOX source -----
+
+
+def test_getonboard_jobs_map_the_api_to_the_radar_job_shape():
+    raw = fixture("getonboard_jobs.json")["data"]
+
+    jobs = getonboard_jobs(raw + raw[:1])  # a posting repeated across searches
+
+    assert len(jobs) == 3
+    first, hybrid = jobs[0], jobs[1]
+    assert first["empresa"] == "Institute for Portfolio Alternative"
+    assert first["titulo"] == "Systems Analyst (Fluent English)"
+    assert first["ubicacion"] == "Remote"
+    assert first["remoto"] is True
+    assert first["link"].startswith("https://www.getonbrd.com/jobs/systems-analyst")
+    assert first["publicado"] == "2026-11-11"
+    assert "Meticulous and systematic" in first["texto"]
+    assert "<li>" not in first["texto"]
+    assert (hybrid["ubicacion"], hybrid["remoto"]) == ("Peru", False)
+
+
+def test_getonboard_jobs_skip_postings_without_a_link():
+    raw = [{"id": "1", "attributes": {"title": "Data Engineer"}, "links": {}}]
+
+    assert getonboard_jobs(raw) == []
+
+
+def test_fetch_getonboard_leaves_the_ai_training_searches_out(monkeypatch):
+    seen = {}
+
+    def fake_fetch_jobs(session, sources):
+        seen["sources"] = sources
+        return fixture("getonboard_jobs.json")["data"], []
+
+    monkeypatch.setattr(ats_radar, "fetch_jobs", fake_fetch_jobs)
+
+    jobs = fetch_getonboard(MagicMock())
+
+    assert len(jobs) == 3
+    queries = " ".join(f"{path} {params}" for path, params in seen["sources"])
+    assert "python" in queries and "support" in queries
+    for ai_training in ("evaluator", "trainer", "toloka"):
+        assert ai_training not in queries
+
+
+def test_fresh_drops_postings_older_than_15_days_and_keeps_undated_ones():
+    today = date(2026, 11, 30)
+    jobs = [
+        job(publicado="2026-11-15"),  # 15 days: in
+        job(publicado="2026-11-14"),  # 16 days: out
+        job(publicado="?"),  # no date on the board: Groq decides
+    ]
+
+    assert [j["publicado"] for j in fresh(jobs, today)] == ["2026-11-15", "?"]

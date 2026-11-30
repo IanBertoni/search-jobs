@@ -163,12 +163,13 @@ def test_build_runs_the_ats_radar_saves_state_and_writes_the_outbox(
     monkeypatch.setattr(outbox, "OUTPUT", tmp_path / "OUTBOX.md")
     monkeypatch.setattr(outbox, "fetch_all", lambda _s: [job("a"), job("x")])
     monkeypatch.setattr(outbox, "candidates", lambda jobs: jobs[:1])
+    monkeypatch.setattr(outbox, "fetch_getonboard", lambda _s: [])
     monkeypatch.setattr(outbox, "load_system_prompt", lambda: "SYS")
     monkeypatch.setattr(outbox, "screen", fake_screen({"a": "apply"}))
     monkeypatch.setattr(outbox, "draft", lambda *_a: "THE PITCH")
     monkeypatch.setattr(outbox, "load_applied", dict)
 
-    state = outbox.build(MagicMock())
+    state = outbox.build(MagicMock(), today=date(2026, 11, 30))
 
     assert list(state["drafts"]) == [job("a")["link"]]
     saved = json.loads((tmp_path / "state.json").read_text("utf-8"))
@@ -180,6 +181,7 @@ def test_build_skips_companies_in_applied_txt_before_groq(tmp_path, monkeypatch)
     monkeypatch.setattr(outbox, "STATE", tmp_path / "state.json")
     monkeypatch.setattr(outbox, "OUTPUT", tmp_path / "OUTBOX.md")
     monkeypatch.setattr(outbox, "fetch_all", lambda _s: [job("a"), job("posthog")])
+    monkeypatch.setattr(outbox, "fetch_getonboard", lambda _s: [])
     monkeypatch.setattr(outbox, "candidates", lambda jobs: jobs)
     monkeypatch.setattr(outbox, "load_system_prompt", lambda: "SYS")
     monkeypatch.setattr(outbox, "load_applied", lambda: {"posthog": "aplicado"})
@@ -192,7 +194,7 @@ def test_build_skips_companies_in_applied_txt_before_groq(tmp_path, monkeypatch)
     monkeypatch.setattr(outbox, "screen", screen)
     monkeypatch.setattr(outbox, "draft", lambda *_a: "P")
 
-    outbox.build(MagicMock())
+    outbox.build(MagicMock(), today=date(2026, 11, 30))
 
     assert screened == ["a"]
 
@@ -332,3 +334,31 @@ def test_render_hides_stored_drafts_no_longer_worth_the_outbox():
 
     assert "PD" in text
     assert "Golang" not in text
+
+
+def test_build_adds_getonboard_and_drops_old_postings_before_groq(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(outbox, "STATE", tmp_path / "state.json")
+    monkeypatch.setattr(outbox, "OUTPUT", tmp_path / "OUTBOX.md")
+    monkeypatch.setattr(
+        outbox, "fetch_all", lambda _s: [job("old", publicado="2026-10-01"), job("ats")]
+    )
+    monkeypatch.setattr(
+        outbox, "fetch_getonboard", lambda _s: [job("gob", publicado="2026-11-29")]
+    )
+    monkeypatch.setattr(outbox, "candidates", lambda jobs: jobs)
+    monkeypatch.setattr(outbox, "load_system_prompt", lambda: "SYS")
+    monkeypatch.setattr(outbox, "load_applied", dict)
+    screened = []
+
+    def screen(jobs, _session):
+        screened.extend(j["empresa"] for j in jobs)
+        return [{**j, "verdict": "apply", "reason": "ok"} for j in jobs]
+
+    monkeypatch.setattr(outbox, "screen", screen)
+    monkeypatch.setattr(outbox, "draft", lambda *_a: "P")
+
+    outbox.build(MagicMock(), today=date(2026, 11, 30))
+
+    assert screened == ["ats", "gob"]  # the 60-day-old posting never reached Groq

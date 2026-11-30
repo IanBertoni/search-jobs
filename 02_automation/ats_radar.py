@@ -18,7 +18,7 @@ import logging
 import re
 import sys
 import time
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 import requests
 
@@ -31,7 +31,13 @@ from config import (
     setup_logging,
 )
 from matcher.seniority_judge import judge_fit
-from scrapers.getonboard_scraper import TIMEOUT_S, html_to_text, whole_words
+from scrapers.getonboard_scraper import (
+    SOURCES,
+    TIMEOUT_S,
+    fetch_jobs,
+    html_to_text,
+    whole_words,
+)
 
 OUTPUT = TRACKING_DIR / "ats_leads.md"
 BOARD_URLS = {
@@ -368,6 +374,72 @@ def fetch_all(session: requests.Session) -> list[dict]:
             logger.error("%s/%s: skipped: %s", ats, slug, error)
         time.sleep(REQUEST_DELAY_S)
     return jobs
+
+
+# Get on Board (public API, scrapers/getonboard_scraper.py): its tech, QA and
+# support searches; the AI-training ones (platform sign-ups, no pitch) stay in
+# the leads funnel
+GETONBOARD_SOURCES = [
+    (path, params)
+    for path, params in SOURCES
+    if "toloka" not in path and params.get("query") not in {"evaluator", "trainer"}
+]
+GETONBOARD_REMOTE = {"fully_remote", "remote_local"}
+GETONBOARD_TEXT = ("description", "functions", "desirable")
+MAX_AGE_DAYS = 15  # older postings rarely answer: dropped before Groq
+
+
+def _getonboard_date(epoch: object) -> str | None:
+    if not isinstance(epoch, int | float):
+        return None
+    return datetime.fromtimestamp(epoch, UTC).date().isoformat()
+
+
+def getonboard_jobs(raw: list[dict]) -> list[dict]:
+    """Get on Board API postings as radar jobs; one per link (searches overlap)."""
+    jobs, seen = [], set()
+    for item in raw:
+        attrs = item.get("attributes") or {}
+        link = (item.get("links") or {}).get("public_url")
+        if not link or link in seen:
+            continue
+        seen.add(link)
+        company = ((attrs.get("company") or {}).get("data") or {}).get("attributes")
+        remoto = attrs.get("remote_modality") in GETONBOARD_REMOTE
+        # "remote_local" (residents only) has no readable country: Groq reads the text
+        ubicacion = "Remote" if remoto else ", ".join(attrs.get("countries") or [])
+        texto = html_to_text("\n".join(attrs.get(k) or "" for k in GETONBOARD_TEXT))
+        jobs.append(
+            _job(
+                (company or {}).get("name") or "?",
+                attrs.get("title"),
+                ubicacion,
+                remoto,
+                link,
+                texto,
+                _getonboard_date(attrs.get("published_at")),
+            )
+        )
+    return jobs
+
+
+def fetch_getonboard(session: requests.Session) -> list[dict]:
+    """Get on Board's tech, QA and support searches; a failing search is skipped."""
+    raw, _failed = fetch_jobs(session, sources=GETONBOARD_SOURCES)
+    return getonboard_jobs(raw)
+
+
+def fresh(jobs: list[dict], today: date, max_age: int = MAX_AGE_DAYS) -> list[dict]:
+    """Jobs published ``max_age`` days ago or less; undated ones ("?") are kept."""
+    kept = []
+    for job in jobs:
+        try:
+            age = (today - date.fromisoformat(job["publicado"][:10])).days
+        except ValueError:
+            age = None
+        if age is None or age <= max_age:
+            kept.append(job)
+    return kept
 
 
 def main() -> None:

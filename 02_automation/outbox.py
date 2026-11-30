@@ -23,7 +23,15 @@ import requests
 
 from analytics import APPLICATIONS_CSV, Application, append_applications
 from applied import drop_applied, load_applied
-from ats_radar import VERDICT_ORDER, candidates, fetch_all, outbox_worthy, screen
+from ats_radar import (
+    VERDICT_ORDER,
+    candidates,
+    fetch_all,
+    fetch_getonboard,
+    fresh,
+    outbox_worthy,
+    screen,
+)
 from config import GROQ_API_KEY, TRACKING_DIR, record_run, setup_logging
 from daily_digest import send_digest
 from followup import daily_followups
@@ -197,10 +205,17 @@ def render(state: dict, today: date | None = None) -> str:
     return header + "\n" + "\n---\n\n".join(blocks)
 
 
-def build(session: requests.Session) -> dict:
-    """ATS radar -> new pitches, then save the state and rewrite OUTBOX.md."""
+def build(session: requests.Session, today: date | None = None) -> dict:
+    """ATS boards + Get on Board -> new pitches; save the state, rewrite OUTBOX.md.
+
+    Free filters first (title, location, age, applied.txt): an old or
+    off-profile posting never costs a Groq call. Drafts that drop out of the
+    current job list (closed, or now older than MAX_AGE_DAYS) leave the OUTBOX.
+    """
     system = load_system_prompt()
-    jobs = drop_applied(candidates(fetch_all(session)), load_applied())
+    posted = fetch_all(session) + fetch_getonboard(session)
+    recent = fresh(candidates(posted), today or date.today())
+    jobs = drop_applied(recent, load_applied())
     state = update(jobs, load_state(STATE), session, system)
     save_state(STATE, state)
     OUTPUT.write_text(render(state), encoding="utf-8")

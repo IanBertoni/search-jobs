@@ -172,8 +172,9 @@ def fetch_jobs(
     session: requests.Session | None = None,
     delay: float = REQUEST_DELAY_S,
     sleep: Callable[[float], None] = time.sleep,
+    sources: list[tuple[str, dict[str, str]]] = SOURCES,
 ) -> tuple[list[dict], list[str]]:
-    """Download the newest jobs of every source in ``SOURCES``.
+    """Download the newest jobs of every source in ``sources`` (all by default).
 
     Each request has a 10 s timeout and is retried with exponential backoff
     (1 s, 2 s, 4 s); a 4xx other than 429 fails at once. A source that still
@@ -183,6 +184,7 @@ def fetch_jobs(
         session: HTTP session to use. Defaults to a new ``requests.Session``.
         delay: Seconds to wait after each source (rate limit).
         sleep: Function used to wait; tests inject a fake one.
+        sources: (path, params) pairs; ats_radar leaves AI training out.
 
     Returns:
         Raw job dicts from the API, possibly repeated across sources (empty
@@ -191,7 +193,7 @@ def fetch_jobs(
     # shortcut: first page only (newest 100 per source); add pagination if that misses leads
     session = session or requests.Session()
     jobs, failed = [], []
-    for path, params in SOURCES:
+    for path, params in sources:
         source_jobs = _fetch_source(session, path, params, sleep)
         if source_jobs is None:
             failed.append(path)

@@ -61,8 +61,29 @@ RETRY_NOTE = (
     "perfil ni en la oferta: {}. Reescribila sin ellos."
 )
 REVIEW_FLAG = "⚠️ REVISAR (posible dato inventado: {})"
+# the giga prompt says "inglés o español, según el idioma de la oferta", but
+# job_message's Spanish labels ("Empresa:", "Ubicación:") pull Groq to Spanish:
+# Python counts common words and names the language explicitly
+SPANISH_WORDS = whole_words(
+    ["el", "la", "los", "las", "de", "del", "que", "y", "en", "con", "para"]
+    + ["una", "por", "es", "se", "nuestro", "equipo", "experiencia", "buscamos"]
+)
+ENGLISH_WORDS = whole_words(
+    ["the", "and", "of", "to", "with", "for", "you", "we", "our", "is", "are"]
+    + ["in", "will", "your", "an", "team", "experience", "looking"]
+)
+LANGUAGE_NOTE = {
+    "es": "\n\n(Idioma de la oferta: español. Escribí el pitch en español.)",
+    "en": "\n\n(Idioma de la oferta: inglés. Escribí el pitch en inglés.)",
+}
 
 logger = logging.getLogger(__name__)
+
+
+def offer_language(offer: str) -> str:
+    """ "es" or "en": whichever language's common words the offer uses more."""
+    spanish = len(SPANISH_WORDS.findall(offer))
+    return "es" if spanish > len(ENGLISH_WORDS.findall(offer)) else "en"
 
 
 def system_prompt(giga: str) -> str:
@@ -116,14 +137,15 @@ def draft(system: str, offer: str, session: requests.Session) -> str | None:
     A pitch with invented claims gets one retry; if those claims stay, it is
     returned flagged for review instead of dropped (sending is manual anyway).
     """
-    pitch = _ask(system, offer, session)
+    message = offer + LANGUAGE_NOTE[offer_language(offer)]
+    pitch = _ask(system, message, session)
     if pitch is None:
         return None
     allowed = f"{system}\n{offer}"
     invented = invented_claims(pitch, allowed)
     if not invented:
         return pitch
-    retry = _ask(system, offer + RETRY_NOTE.format(", ".join(invented)), session)
+    retry = _ask(system, message + RETRY_NOTE.format(", ".join(invented)), session)
     if retry is not None:
         pitch, invented = retry, invented_claims(retry, allowed)
     if not invented:

@@ -1,6 +1,7 @@
 import json
 from datetime import UTC, datetime
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import pandas as pd
 import pytest
@@ -466,3 +467,14 @@ def test_main_full_success_replaces_same_day_snapshot(run_main):
 def test_sources_search_bridge_roles_qa_and_support():
     for query in ("qa", "soporte", "support"):
         assert ("search/jobs", {"query": query}) in SOURCES
+
+
+def test_remotive_feed_404_is_skipped_not_raised(caplog):
+    # paused source (2026-11-30): its feed URL answers 404
+    session = MagicMock()
+    session.get.return_value.raise_for_status.side_effect = requests.HTTPError("404")
+
+    assert (
+        remotive_scraper.read_rss(session, "https://remotive.com/x", "remotive") is None
+    )
+    assert "remotive: feed skipped" in caplog.text

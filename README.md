@@ -48,7 +48,7 @@ Each module follows the same loop: **observe → evaluate → act → check the 
 
 LLMs are confidently wrong, so the agent never trusts a reply as is.
 
-- **641 automated tests** (pytest) cover the scrapers, filters, matcher and
+- **649 automated tests** (pytest) cover the scrapers, filters, matcher and
   guardrails. Scrapers run on saved API/RSS fixtures, and the LLM is mocked, so the suite
   runs offline in about 3 seconds.
 - **Deterministic filter before the LLM.** Hard rules drop posts that
@@ -71,7 +71,7 @@ LLMs are confidently wrong, so the agent never trusts a reply as is.
 | Module | What it does |
 |---|---|
 | `radar_watch.py` + `hn_radar.py` | Every 30 min (Windows Task Scheduler or cron): new posts in HN "Who is hiring?" and "Seeking freelancer?" that pass the filter get a pitch and a Telegram alert. At most 5 per run; alerted links are remembered. |
-| `ats_radar.py` + `outbox.py` | Public Greenhouse, Lever and Ashby job boards of remote companies. Groq judges only new postings and the ones that fit get a pitch in `03_tracking/OUTBOX.md`. `python outbox.py --sent <link>` takes one out and logs the application. |
+| `ats_radar.py` + `outbox.py` | Public Greenhouse, Lever and Ashby job boards of remote companies, plus Get on Board's public API (tech, QA and support searches). Postings older than 15 days are dropped before Groq; the pitch is written in the offer's language. Groq judges only new postings and the ones that fit get a pitch in `03_tracking/OUTBOX.md`. `python outbox.py --sent <link>` takes one out and logs the application. |
 | `gmail_drafts.py` | `cold_outreach.py --gmail-drafts` saves each founder email as a Gmail **draft** (scope `gmail.compose`). It never sends. |
 | `analytics.py` | Real response rate from `03_tracking/applications.csv`: total, mature applications (14+ days), answers, and the same rate per channel. |
 | `applied.py` | Companies in `03_tracking/applied.txt` (`company | status`) are dropped before any Groq call, in every flow. |
@@ -119,7 +119,7 @@ Requires Python 3.11+. Every script runs from `02_automation/`.
    python -m venv venv && source venv/bin/activate   # Windows: venv\Scripts\activate
    pip install -r requirements.txt
    cd 02_automation
-   python -m pytest -q          # 641 tests, offline, no keys needed
+   python -m pytest -q          # 649 tests, offline, no keys needed
    ```
 
 2. **Configure** — `cp .env.example .env`, then fill in:
