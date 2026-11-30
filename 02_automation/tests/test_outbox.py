@@ -362,3 +362,12 @@ def test_build_adds_getonboard_and_drops_old_postings_before_groq(
     outbox.build(MagicMock(), today=date(2026, 11, 30))
 
     assert screened == ["ats", "gob"]  # the 60-day-old posting never reached Groq
+
+
+def test_sent_applications_record_get_on_board_as_portal():
+    gob = job("hedge", link="https://www.getonbrd.com/jobs/backend-hedge-remote")
+    state = {**EMPTY, "drafts": {gob["link"]: {"job": gob, "pitch": "P"}}}
+
+    apps = outbox.sent_applications(state, [gob["link"]], date(2026, 11, 30))
+
+    assert apps[0].canal == "portal"  # like the Get on Board rows added by hand

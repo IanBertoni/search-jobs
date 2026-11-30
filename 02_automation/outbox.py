@@ -128,7 +128,8 @@ def sent_applications(state: dict, links: list[str], today: date) -> list[Applic
                 job.get("empresa", ""),
                 job.get("titulo", ""),
                 link,
-                "ats",
+                # Get on Board is a job portal; the rest are company ATS boards
+                "portal" if "getonbrd.com" in link else "ats",
                 "pending",
             )
         )
