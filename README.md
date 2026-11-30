@@ -48,7 +48,7 @@ Each module follows the same loop: **observe → evaluate → act → check the 
 
 LLMs are confidently wrong, so the agent never trusts a reply as is.
 
-- **595 automated tests** (pytest) cover the scrapers, filters, matcher and
+- **607 automated tests** (pytest) cover the scrapers, filters, matcher and
   guardrails. Scrapers run on saved API/RSS fixtures, and the LLM is mocked, so the suite
   runs offline in about 3 seconds.
 - **Deterministic filter before the LLM.** Hard rules drop posts that
@@ -119,7 +119,7 @@ Requires Python 3.11+. Every script runs from `02_automation/`.
    python -m venv venv && source venv/bin/activate   # Windows: venv\Scripts\activate
    pip install -r requirements.txt
    cd 02_automation
-   python -m pytest -q          # 595 tests, offline, no keys needed
+   python -m pytest -q          # 607 tests, offline, no keys needed
    ```
 
 2. **Configure** — `cp .env.example .env`, then fill in:
@@ -166,6 +166,7 @@ Requires Python 3.11+. Every script runs from `02_automation/`.
    python apply_today.py                     # today's shortlist in 03_tracking/to_apply.md
    python tailoring_engine.py --top 5        # pitch + CV per lead
    python cv_tailor.py --outbox <link>       # ATS-tailored CV (HTML + PDF + report); --file or stdin for a pasted offer
+   python kit.py --top 5                     # one folder per fresh OUTBOX posting: tailored CV PDF + pitch + link + ATS coverage
    python analytics.py                       # real response rate
    ```
 
