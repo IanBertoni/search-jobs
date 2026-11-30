@@ -135,3 +135,22 @@ def test_append_applications_neutralizes_spreadsheet_formulas(tmp_path):
     row = path.read_text(encoding="utf-8").splitlines()[1]
     assert row.startswith("2026-11-30,\"'=HYPERLINK(")
     assert ",'@SUM(A1)," in row
+
+
+def test_append_applications_neutralizes_formulas_after_a_semicolon(tmp_path):
+    # Excel with a Spanish/Argentine locale splits CSV cells on ";"
+    path = tmp_path / "applications.csv"
+    evil = Application(
+        date(2026, 11, 30),
+        "Acme",
+        "Data Engineer;=1+1",
+        "https://x/1",
+        "ats",
+        "pending",
+    )
+
+    append_applications([evil], path)
+
+    row = path.read_text(encoding="utf-8").splitlines()[1]
+    assert ";" not in row
+    assert "Data Engineer =1+1" in row

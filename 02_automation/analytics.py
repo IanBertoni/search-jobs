@@ -9,6 +9,7 @@ Usage (from 02_automation/): python analytics.py
 """
 
 import csv
+import re
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -22,6 +23,7 @@ ANSWERED = STATES - {"pending"}
 INTERVIEWED = {"interview", "offer"}
 # companies take 1-3 weeks to answer: younger applications would bias the rate
 MATURE_AFTER_DAYS = 14
+SEPARATORS = re.compile(r"[;\t\r\n]+")  # cell breaks for some spreadsheet locales
 
 
 @dataclass(frozen=True)
@@ -100,8 +102,10 @@ def append_applications(apps: list[Application], path: Path = APPLICATIONS_CSV) 
 
 def _cell(value: str) -> str:
     # company and title come from job boards: "=HYPERLINK(...)" would run as a
-    # formula when the CSV opens in a spreadsheet
-    if value[:1] in ("\t", "\r") or value.lstrip()[:1] in ("=", "+", "-", "@"):
+    # formula when the CSV opens in a spreadsheet. Excel with a Spanish locale
+    # also splits cells on ";", so no separator may hide a formula mid-value
+    value = SEPARATORS.sub(" ", value)
+    if value.lstrip()[:1] in ("=", "+", "-", "@"):
         return f"'{value}"
     return value
 
