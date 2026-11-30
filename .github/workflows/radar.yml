@@ -12,8 +12,10 @@
 #   PROFILE_JSON  contents of 01_assets/profile.json (else the example is used)
 #   APPLIED_TXT   contents of 03_tracking/applied.txt (optional)
 # Alerted links (03_tracking/hn_notified.json) live in the Actions cache, never
-# in the public repo. Logs of a public repo are public: radar_watch.py logs no
-# secrets, pitches or profile data, only counts and failing links.
+# in the public repo. Logs of a public repo are public: the radar step drops
+# stderr (it can carry pitch fragments and API error bodies) and only prints
+# the counts summary. Failures show up as alerts that never arrive, or as the
+# job's red status.
 name: HN radar
 
 on:
@@ -69,7 +71,9 @@ jobs:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python radar_watch.py
+        # logs (stderr) can carry pitch fragments or Groq/Telegram error bodies:
+        # never print them in this public log, only the counts summary (stdout)
+        run: python radar_watch.py 2>/dev/null
 
       - name: Save alerted links
         if: always() && hashFiles('03_tracking/hn_notified.json') != ''
