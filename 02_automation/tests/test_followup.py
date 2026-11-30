@@ -214,3 +214,37 @@ def test_run_followups_never_raises(monkeypatch, caplog):
 
     assert "error" in line.lower()
     assert "disk" in caplog.text
+
+
+def test_email_subject_is_a_single_line_even_with_a_multiline_role():
+    weird = app("Acme", date(2026, 11, 24), puesto="Data\nEngineer\r\nBcc: x@y.z")
+
+    subject, _ = email_text(weird, PROFILE)
+
+    assert "\n" not in subject and "\r" not in subject
+
+
+def test_one_failing_draft_does_not_lose_the_others(monkeypatch, caplog):
+    # any error (bad header, Google token refresh...) stays with its application
+    create = MagicMock(side_effect=[ValueError("bad header"), "draft-2"])
+    monkeypatch.setattr(followup, "create_draft", create)
+    contacts = {"acme": "hr@acme.io", "beta": "hr@beta.io"}
+
+    done = follow_up([APPS[0], APPS[1]], contacts, MagicMock(), TODAY, PROFILE)
+
+    assert list(done) == ["https://x/beta"]
+    assert "bad header" in caplog.text
+
+
+def test_daily_followups_without_gmail_when_the_token_fails(monkeypatch, caplog):
+    monkeypatch.setattr(
+        followup, "cached_session", MagicMock(side_effect=ConnectionError("dns"))
+    )
+    runs = []
+    monkeypatch.setattr(
+        followup, "run_followups", lambda gmail: runs.append(gmail) or "L"
+    )
+
+    assert followup.daily_followups() == "L"
+    assert runs == [None]
+    assert "dns" in caplog.text

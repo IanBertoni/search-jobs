@@ -71,7 +71,8 @@ def _sent_on(app: Application) -> str:
 
 
 def email_text(app: Application, profile: dict) -> tuple[str, str]:
-    subject = f"Following up on my application: {app.puesto}"
+    # one line: a CR/LF from the CSV would break (or inject into) the header
+    subject = f"Following up on my application: {' '.join(app.puesto.split())}"
     body = (
         f"Hi {app.empresa} team,\n\n"
         f"I applied for the {app.puesto} position on {_sent_on(app)} and wanted "
@@ -128,7 +129,10 @@ def follow_up(
             continue
         try:
             create_draft(gmail, to, subject, body)
-        except (RuntimeError, requests.RequestException) as error:
+        # broad on purpose: a bad header (ValueError) or a Google token refresh
+        # error must not lose the drafts already made in this run (they'd be
+        # duplicated tomorrow) nor crash outbox.py before the digest
+        except Exception as error:  # noqa: BLE001
             logger.error("follow-up %s: %s", app.empresa, error)
             continue
         done[key(app)] = _entry(app, today, "gmail", to, f"{subject}\n\n{body}")
@@ -205,7 +209,9 @@ def daily_followups() -> str:
     """outbox.py's daily run: Gmail only if already authorized (no browser)."""
     try:
         gmail = cached_session()
-    except (ImportError, OSError, ValueError) as error:  # libs missing, bad token
+    # libs missing, bad token, a network error refreshing it: no Gmail today,
+    # but the digest still goes out
+    except Exception as error:  # noqa: BLE001
         logger.error("gmail: %s", error)
         gmail = None
     return run_followups(gmail=gmail)
