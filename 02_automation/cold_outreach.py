@@ -61,6 +61,20 @@ TARGET_ROLE = whole_words(
         "data engineer",
         "software engineer",
         "ai engineer",
+        # bridge roles for quick income (2026-11-30): role names only, never
+        # "testing" or "support" alone (most posts say them in passing)
+        "qa",
+        "quality assurance",
+        "tester",
+        "test automation",
+        "sdet",
+        "support engineer",
+        "technical support",
+        "tech support",
+        "customer support",
+        "application support",
+        "junior developer",
+        "junior engineer",
     ]
 )
 # "Position filled", "applications closed": not "roles that close once filled"
@@ -130,6 +144,8 @@ OFF_TITLE = whole_words(
         "business development",
         "commission-only",
         "commission only",
+        "penetration",
+        "pentester",
     ]
 )
 # candidates who post in "Who is hiring?" by mistake
@@ -194,7 +210,7 @@ Rules:
 - Reply with exactly "SKIP: <reason in a few words>" and no email if the post
   requires a visa, citizenship or residency {name} lacks (US, EU/EEA, UK...),
   asks for PyTorch, training Deep Learning models or a PhD, or if the role is
-  NOT hands-on software/application development with Python.
+  none of these target roles: {target_roles}.
 - Building AI agents, multi-agent systems, tool use, RAG, LLM or GenAI products
   in Python IS software development: never SKIP a role for that. "Deep Agents"
   is an agent framework, not Deep Learning.
@@ -209,7 +225,14 @@ def email_prompt(profile: dict) -> str:
     return EMAIL_TEMPLATE.format(
         **{
             k: profile[k]
-            for k in ("name", "headline", "location", "github", "email_facts")
+            for k in (
+                "name",
+                "headline",
+                "location",
+                "github",
+                "email_facts",
+                "target_roles",
+            )
         }
     )
 

@@ -214,6 +214,7 @@ PROFILE = {
     "location": "Uruguay",
     "github": "github.com/sam-qa",
     "email_facts": "built a Playwright suite for a public RAG demo (github.com/sam-qa/demo).",
+    "target_roles": "QA automation or technical support roles",
 }
 
 
@@ -574,5 +575,37 @@ def test_parse_drops_business_development_and_commission_only_roles():
         "Co | Business Development Manager (Freelance, Commission-only) | "
         "REMOTE (Worldwide) | Contract<p>We build Python and RAG apps."
     )
+
+    assert parse_offers(raw_comment(post), junior_only=False) == []
+
+
+@pytest.mark.parametrize(
+    "post",
+    [
+        "Co | QA Automation Engineer | Remote (Worldwide)<p>Playwright.",
+        "Co | QA Tester | Remote<p>Manual and API testing.",
+        "Co | Technical Support Engineer | Remote (LATAM)<p>Linux, SQL.",
+        "Co | Customer Support | Remote<p>Help our developer users.",
+        "Co | Junior Developer | Remote<p>TypeScript, Go.",
+    ],
+)
+def test_parse_keeps_bridge_roles_qa_support_and_junior_dev(post):
+    assert len(parse_offers(raw_comment(post), junior_only=False)) == 1
+
+
+def test_parse_does_not_take_testing_as_a_qa_role():
+    post = "Co | Frontend Developer | Remote<p>React, strong testing culture."
+
+    assert parse_offers(raw_comment(post), junior_only=False) == []
+
+
+def test_prompt_skips_by_the_profile_target_roles():
+    assert "none of these target roles: QA automation or technical support roles" in (
+        email_prompt(PROFILE)
+    )
+
+
+def test_parse_drops_penetration_testers():
+    post = "Co | Penetration Tester | Remote<p>Python tooling, red team."
 
     assert parse_offers(raw_comment(post), junior_only=False) == []

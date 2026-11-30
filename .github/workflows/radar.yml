@@ -11,6 +11,8 @@
 #                 it the alerts go out without a pitch)
 #   PROFILE_JSON  contents of 01_assets/profile.json (else the example is used)
 #   APPLIED_TXT   contents of 03_tracking/applied.txt (optional)
+#   HN_NOTIFIED_SEED  contents of 03_tracking/hn_notified.json (optional: the
+#                 first cloud run skips what the local radar already alerted)
 # Alerted links (03_tracking/hn_notified.json) live in the Actions cache, never
 # in the public repo. Logs of a public repo are public: the radar step drops
 # stderr (it can carry pitch fragments and API error bodies) and only prints
@@ -64,6 +66,14 @@ jobs:
           path: 03_tracking/hn_notified.json
           key: hn-notified-${{ github.run_id }}
           restore-keys: hn-notified-
+
+      - name: Seed alerted links on the first run
+        env:
+          HN_NOTIFIED_SEED: ${{ secrets.HN_NOTIFIED_SEED }}
+        run: |
+          if [ ! -f 03_tracking/hn_notified.json ] && [ -n "$HN_NOTIFIED_SEED" ]; then
+            printf '%s' "$HN_NOTIFIED_SEED" > 03_tracking/hn_notified.json
+          fi
 
       - name: Run the radar
         working-directory: 02_automation
